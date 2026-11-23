@@ -12,6 +12,7 @@ Matches this TelemetryConfiguration.json StreamFormat (order matters):
 Usage:
   python3 fpv_logger.py               # listen on 127.0.0.1:9001
   python3 fpv_logger.py --port 9001 --out sessions
+  python3 fpv_logger.py --coach       # also speak live coaching cues (see coach.py)
 Stop with Ctrl+C.
 
 No dependencies beyond the Python standard library.
@@ -80,11 +81,12 @@ class Flight:
         self.f.close()
         if self.duration < MIN_FLIGHT_S:
             self.path.unlink(missing_ok=True)
-            return
+            return False
         hz = self.rows / self.duration if self.duration else 0
         print(f"\n  saved {self.path}  "
               f"{self.duration:.1f}s, {self.rows} samples (~{hz:.0f} Hz), "
               f"height {self.min_y:.1f}..{self.max_y:.1f} m")
+        return True
 
 
 def main():
@@ -92,9 +94,32 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=9001)
     ap.add_argument("--out", default="sessions")
+    ap.add_argument("--coach", action="store_true", help="speak live coaching cues (coach.py)")
     args = ap.parse_args()
 
     out_dir = Path(args.out)
+    try:  # pick up any replays saved in Liftoff since last time (never block logging on it)
+        from import_replays import import_all
+        new = import_all(quiet=True)
+        if new:
+            print(f"Imported {len(new)} new Liftoff replay(s) into sessions/")
+    except Exception as e:
+        print(f"(replay import skipped: {e})")
+    coach = None
+    if args.coach:
+        from coach import Coach
+        coach = Coach()
+
+    def end_flight(f):
+        kept = f.close()
+        if coach:
+            coach.end(keep=kept)
+            if kept:
+                try:
+                    from debrief import summarize
+                    print("\n" + summarize(str(f.path)) + "\n")
+                except Exception as e:      # never let the debrief stop the logger
+                    print(f"(debrief failed: {e})")
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((args.host, args.port))
     sock.settimeout(0.5)
@@ -111,7 +136,7 @@ def main():
                 data, _ = sock.recvfrom(1024)
             except socket.timeout:
                 if flight and time.time() - last_packet > IDLE_GAP_S:
-                    flight.close()
+                    end_flight(flight)
                     flight = None
                 continue
 
@@ -128,12 +153,16 @@ def main():
 
             # Liftoff resets its timestamp when the drone resets -> new flight
             if flight and flight.last_t is not None and vals[0] < flight.last_t - 0.05:
-                flight.close()
+                end_flight(flight)
                 flight = None
             if flight is None:
                 flight = Flight(out_dir)
+                if coach:
+                    coach.start(flight.path.with_name(flight.path.stem + "_cues.csv"))
 
             flight.add(vals)
+            if coach:
+                coach.feed(vals)
 
             if now - last_print > 0.1:  # live readout, 10x/s
                 bank = bank_angle_deg(*vals[4:8])
@@ -149,7 +178,7 @@ def main():
         pass
     finally:
         if flight:
-            flight.close()
+            end_flight(flight)
         sock.close()
         print("\nStopped.")
 
