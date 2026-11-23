@@ -1,0 +1,173 @@
+{
+  "_about": "Key points from Joshua Bardwell's Learn to Fly series that the coach relies on. Advice is our own wording. Only 'verified' points are used. Change status with: python3 knowledge.py verify <id>",
+  "lessons": {
+    "2": {
+      "title": "Forward flight and altitude control",
+      "video": "CNJQduiIBos",
+      "notes": "02-forward-flight-and-altitude-control.md"
+    },
+    "3": {
+      "title": "How to slow down",
+      "video": "3S0BvdiBwCk",
+      "notes": "03-how-to-slow-down.md"
+    },
+    "4": {
+      "title": "Beginning turns",
+      "video": "x0eBWQqKpeg",
+      "notes": "04-beginning-turns.md"
+    },
+    "5": {
+      "title": "Coordinated turns",
+      "video": "E2V9aPlLSrQ",
+      "notes": "05-coordinated-turns.md"
+    },
+    "6": {
+      "title": "Un-coordinated turns",
+      "video": "umj9YW45sj0",
+      "notes": "06-uncoordinated-turns.md"
+    },
+    "7": {
+      "title": "A more complicated environment",
+      "video": "8nuLwkJTWb4",
+      "notes": "07-a-more-complicated-environment.md"
+    },
+    "12": {
+      "title": "Extreme altitude limitation",
+      "video": "EGDxYVLIfbw",
+      "notes": "12-extreme-altitude-limitation.md"
+    },
+    "14": {
+      "title": "Panic stops",
+      "video": "TwODqrWbpW4",
+      "notes": "14-panic-stops.md"
+    }
+  },
+  "points": {
+    "L2.3": {
+      "start": "1:58",
+      "end": "3:46",
+      "status": "unverified",
+      "advice": "Nudge the stick and let it recentre. Holding it keeps the drone rotating (a DJI habit)."
+    },
+    "L2.4": {
+      "start": "3:46",
+      "end": "5:13",
+      "status": "unverified",
+      "advice": "Pitching forward makes you sink. Raise the throttle a little to hold height."
+    },
+    "L2.5": {
+      "start": "5:45",
+      "end": "6:36",
+      "status": "unverified",
+      "advice": "Much smaller, slower inputs. His number one tip."
+    },
+    "L3.2": {
+      "start": "1:41",
+      "end": "2:52",
+      "status": "unverified",
+      "advice": "Pitch controls speed, not throttle. Use small pitch changes to hold speed."
+    },
+    "L3.3": {
+      "start": "2:52",
+      "end": "3:33",
+      "status": "unverified",
+      "advice": "No brakes: levelling out only coasts, so start slowing early."
+    },
+    "L3.6": {
+      "start": "5:31",
+      "end": "5:55",
+      "status": "unverified",
+      "advice": "Don't hover. Keep moving slowly forward."
+    },
+    "L4.4": {
+      "start": "5:24",
+      "end": "6:06",
+      "status": "unverified",
+      "advice": "Rolling tilts thrust sideways and you sink. Add throttle as you roll in."
+    },
+    "L4.5": {
+      "start": "6:36",
+      "end": "7:14",
+      "status": "unverified",
+      "advice": "Yaw until the ground comes straight at you. Then you're looking where you're going."
+    },
+    "L4.7": {
+      "start": "7:57",
+      "end": "9:51",
+      "status": "unverified",
+      "advice": "Safety position: yaw to look where you're moving, roll level, pitch back, keep moving slowly forward."
+    },
+    "L5.4": {
+      "start": "8:53",
+      "end": "9:36",
+      "status": "unverified",
+      "advice": "Hold a little yaw steady and steer the horizon with roll."
+    },
+    "L5.5": {
+      "start": "10:46",
+      "end": "11:39",
+      "status": "unverified",
+      "advice": "Lean into the turn and keep the horizon at a constant angle."
+    },
+    "L5.9": {
+      "start": "13:42",
+      "end": "14:08",
+      "status": "unverified",
+      "advice": "Coordinated turn: leaned in, force straight down through the seat, no sliding."
+    },
+    "L6.1": {
+      "start": "0:40",
+      "end": "1:12",
+      "status": "unverified",
+      "advice": "Yaw changes where you look. Roll and pitch change where you move."
+    },
+    "L6.5": {
+      "start": "5:22",
+      "end": "6:01",
+      "status": "unverified",
+      "advice": "Yaw on its own is for style moves, once your line is set."
+    },
+    "L6.6": {
+      "start": "6:09",
+      "end": "6:33",
+      "status": "unverified",
+      "advice": "Sliding sideways on purpose is fine."
+    },
+    "L7.4": {
+      "start": "6:47",
+      "end": "7:36",
+      "status": "unverified",
+      "advice": "Call your shot: only the target you picked counts."
+    },
+    "L7.5": {
+      "start": "8:18",
+      "end": "8:50",
+      "status": "unverified",
+      "advice": "Turning indoors: slow down, pivot with yaw, then tiny pitch and roll to fly out."
+    },
+    "L12.2": {
+      "start": "1:25",
+      "end": "2:40",
+      "status": "unverified",
+      "advice": "Low-ceiling drill: fly slowly at about 1 m, off the floor and ceiling, no bouncing."
+    },
+    "L12.5": {
+      "start": "3:54",
+      "end": "4:17",
+      "status": "unverified",
+      "advice": "Tiny, precise throttle and stick movements."
+    },
+    "L14.4": {
+      "start": "3:37",
+      "end": "4:45",
+      "status": "unverified",
+      "advice": "Braking test: stop at a mark without climbing or sinking."
+    },
+    "L14.6": {
+      "start": "6:16",
+      "end": "7:19",
+      "status": "unverified",
+      "advice": "Hard stop: pitch back and add throttle to push against your motion."
+    }
+  }
+}
