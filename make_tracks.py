@@ -9,6 +9,7 @@ Copies are kept in tracks/ in this repo; --install also puts them in Liftoff's f
 
 Usage: python3 make_tracks.py [--install]
 """
+import json
 import sys
 import uuid
 from pathlib import Path
@@ -42,6 +43,8 @@ GARAGE_LINE = {
               for i, z in enumerate([-56, -44, -32, -20, -8], 1)},
     "cones": [(15.6, 2)],
     "order": ["b1", "b2", "b3", "b4", "b5", "b5", "b4", "b3", "b2", "b1"],
+    "added": "2026-11-24 14:40",    # flights before this can't have been on this drill
+    "labels": {"b1": "first box", "b2": "second box", "b3": "middle box", "b4": "fourth box", "b5": "last box"},
 }
 
 GARAGE_SLALOM = {
@@ -63,6 +66,9 @@ GARAGE_SLALOM = {
     },
     "cones": [(15.6, 4)],
     "order": ["start", "left", "right", "lane1", "lane2", "lane2", "lane1", "right", "left", "start"],
+    "added": "2026-11-24 15:45",
+    "labels": {"start": "start box", "left": "left gap", "right": "right gap",
+               "lane1": "middle lane box", "lane2": "last lane box"},
 }
 
 DRILLS = [GARAGE_LINE, GARAGE_SLALOM]
@@ -143,6 +149,11 @@ def main():
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(text)
                 print(f"  installed {dest}")
+        # Spoken names for each passage, used for feedback between runs (progress.py).
+        info = OUT / d["key"] / "drill.json"
+        info.write_text(json.dumps({"race_id": _id(d["key"], "race"), "name": d["name"], "added": d["added"],
+                                    "places": [d["labels"][k] for k in d["order"]]}, indent=2) + "\n")
+        print(f"  wrote {info.relative_to(Path(__file__).parent)}")
     if not install:
         print("Not installed. Run with --install to copy into Liftoff.")
 

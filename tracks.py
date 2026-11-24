@@ -31,6 +31,7 @@ SPAWN_MATCH_M = 3.0         # flight start must be this close to the race spawn
 # Where Liftoff spawns you when a track doesn't place its own spawn point (from logged flights).
 DEFAULT_SPAWN = {"MinusTwo": (15.8, -66.5), "StrawBale": (1037.4, 971.2)}
 CEILING_M = {"MinusTwo": 2.45}   # roof height, for telling ceiling hits from wall hits
+INDOOR_MAPS = {"MinusTwo"}   # the coach uses its indoor profile on these (see coach.INDOOR)
 IMPACT_DECEL = 25.0         # m/s^2 speed loss that counts as hitting something
 FLOOR_M = 0.25
 TOUCH_FLOOR_M = 0.10        # below this = skimming the floor (drone body on the ground)
@@ -142,6 +143,21 @@ def _local(p, box):
     return dx * math.cos(th) - dz * math.sin(th), p["pos_y"] - cy, dx * math.sin(th) + dz * math.cos(th)
 
 
+def crossed(a, b, box):
+    """If moving from sample a to b passes through the box: (off_centre_m, height_m), else None."""
+    sx, sy, sz = box["size"]
+    n, w = (2, 0) if sz < sx else (0, 2)          # thin axis = the face you fly through
+    width = sx if w == 0 else sz
+    la, lb = _local(a, box), _local(b, box)
+    if (la[n] < 0) == (lb[n] < 0):
+        return None
+    f = la[n] / (la[n] - lb[n])
+    across, up = la[w] + f * (lb[w] - la[w]), la[1] + f * (lb[1] - la[1])
+    if abs(across) <= width / 2 + DRONE_MARGIN_M and abs(up) <= sy / 2 + DRONE_MARGIN_M:
+        return across, up + box["pos"][1]
+    return None
+
+
 def passes(rows, race):
     """Checkpoints crossed in race order: list of (index, t, off_centre_m, height_m, speed_kmh)."""
     boxes = [race["track"]["boxes"][c] for c in race["order"]]
@@ -150,17 +166,9 @@ def passes(rows, race):
         if nxt >= len(boxes):
             break
         for k in range(nxt, min(nxt + MAX_SKIP + 1, len(boxes))):
-            box = boxes[k]
-            sx, sy, sz = box["size"]
-            n, w = (2, 0) if sz < sx else (0, 2)          # thin axis = the face you fly through
-            width = sx if w == 0 else sz
-            la, lb = _local(a, box), _local(b, box)
-            if (la[n] < 0) == (lb[n] < 0):
-                continue
-            f = la[n] / (la[n] - lb[n])
-            across, up = la[w] + f * (lb[w] - la[w]), la[1] + f * (lb[1] - la[1])
-            if abs(across) <= width / 2 + DRONE_MARGIN_M and abs(up) <= sy / 2 + DRONE_MARGIN_M:
-                hits.append((k, a["t"], across, up + box["pos"][1], math.hypot(a["vel_x"], a["vel_z"]) * 3.6))
+            c = crossed(a, b, boxes[k])
+            if c:
+                hits.append((k, a["t"], c[0], c[1], math.hypot(a["vel_x"], a["vel_z"]) * 3.6))
                 nxt = k + 1
                 break
     return hits
@@ -185,11 +193,11 @@ def end_cause(rows, env):
     return None
 
 
-def touches(rows, hits, env):
-    """Floor and ceiling touches between the first and last checkpoint passed."""
+def touch_events(rows, hits, env):
+    """Floor and ceiling touches between the first and last checkpoint passed: [(kind, t), ...]."""
     if not hits:
-        return {"floor": 0, "ceiling": 0}
-    out, prev = {"floor": 0, "ceiling": 0}, None
+        return []
+    out, prev = [], None
     roof = CEILING_M.get(env)
     for r in rows:
         if not hits[0][1] <= r["t"] <= hits[-1][1]:
@@ -197,9 +205,37 @@ def touches(rows, hits, env):
         now = "floor" if r["pos_y"] < TOUCH_FLOOR_M else \
               "ceiling" if roof and r["pos_y"] > roof - TOUCH_CEILING_GAP_M else None
         if now and now != prev:
-            out[now] += 1
+            out.append((now, r["t"]))
         prev = now
     return out
+
+
+def touches(rows, hits, env):
+    """Floor and ceiling touch counts between the first and last checkpoint passed."""
+    ev = touch_events(rows, hits, env)
+    return {k: sum(e[0] == k for e in ev) for k in ("floor", "ceiling")}
+
+
+def _near(spawn, x, z):
+    return spawn and math.hypot(spawn[0] - x, spawn[-1] - z) < SPAWN_MATCH_M
+
+
+def env_at(x, z, races=()):
+    """Map name for a flight that started at (x, z), or None if the spawn isn't known."""
+    for env, spawn in DEFAULT_SPAWN.items():
+        if _near(spawn, x, z):
+            return env
+    return next((r["env"] for r in races if _near(r["spawn"], x, z)), None)
+
+
+def space_at(x, z, races=()):
+    """'indoor' or 'outdoor' for a flight that started at (x, z)."""
+    return "indoor" if env_at(x, z, races) in INDOOR_MAPS else "outdoor"
+
+
+def start_boxes_at(x, z, races):
+    """The start box of every race that begins here (flying through one = a drill run started)."""
+    return [r["track"]["boxes"][r["order"][0]] for r in races if _near(r["spawn"], x, z)]
 
 
 def match(rows, races):
@@ -215,19 +251,21 @@ def match(rows, races):
     return best[1] if best[0] > 0 else None
 
 
-def score(path, races):
-    rows = read_flight(path)
-    race = match(rows, races)
+def score(path, races, rows=None, race=None):
+    rows = rows if rows is not None else read_flight(path)
+    race = race or match(rows, races)
     if not race:
         return None
     hits = passes(rows, race)
+    tev = touch_events(rows, hits, race["env"])
     done = {h[0] for h in hits}
     missed = [k + 1 for k in range(hits[-1][0] + 1) if k not in done] if hits else []
     return {"path": str(path), "race": race, "hits": hits, "total": len(race["order"]),
             "reached": hits[-1][0] + 1 if hits else 0,
             "missed": missed,
             "finished": bool(hits) and hits[-1][0] == len(race["order"]) - 1 and not missed,
-            "touches": touches(rows, hits, race["env"]),
+            "touches": {k: sum(e[0] == k for e in tev) for k in ("floor", "ceiling")},
+            "touch_at": tev, "t0": rows[0]["t"],
             "time": hits[-1][1] - hits[0][1] if hits else None,
             "end": end_cause(rows, race["env"]), "dur": rows[-1]["t"] - rows[0]["t"]}
 
@@ -235,8 +273,11 @@ def score(path, races):
 def flight_line(path, races=None):
     """One-line summary for the logger after each flight (None if not on a known race)."""
     s = score(path, races if races is not None else load_races())
-    if not s:
-        return None
+    return result_line(s) if s else None
+
+
+def result_line(s):
+    """'Race <name>: FINISHED in 11.1 s - clean' etc. for a scored run."""
     end = s["end"]
     tc = s["touches"]
     marks = ", ".join(f"{v} {k} touch{'es' if v > 1 else ''}" for k, v in tc.items() if v)

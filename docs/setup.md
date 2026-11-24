@@ -65,6 +65,7 @@ Without `--coach` the logger only records. You can analyse flights later (see [a
 | Option | Default | Meaning |
 |---|---|---|
 | `--coach` | off | speak live cues and print a debrief after each flight |
+| `--space` | from the map | `indoor` or `outdoor`: force the coach's profile (see [live-coach.md](live-coach.md#indoor-and-outdoor)) |
 | `--port` | `9001` | must match `EndPoint` in `TelemetryConfiguration.json` |
 | `--host` | `127.0.0.1` | address to listen on |
 | `--out` | `sessions` | where flights are saved |

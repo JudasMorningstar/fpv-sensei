@@ -56,7 +56,103 @@ is exactly where most pilots lose height.
 
 ## Reading your results
 
-After each run, the logger prints one line:
+During a drill run, the voice coach stays quiet. After each run, it says one sentence about how
+it went, naming the place on the course ("the right gap", "the turnaround"). Every few runs it
+adds a tip about your trouble spot. The terminal shows the same, plus a running tally:
+
+```
+Race Sensei - Garage Slalom (L4+L12): FINISHED in 23.4 s (2 floor touches)
+  Coach: Finished in 23 seconds, two floor touches, both after the right gap on the way back. Most of your floor touches are after the right gap on the way back. Go in higher.
+  Sensei - Garage Slalom (L4+L12) this session: 3 runs, 3 finished, 1 clean, best 20.6 s. Trouble spot: ...
+```
+
+When you stop the logger (Ctrl+C), you get a session summary compared with your previous session:
+
+```
+Session summary
+  Sensei - Garage Slalom (L4+L12): 3 runs, 3 finished, 1 clean, best 20.6 s
+    previous session (24 Nov 16:16): 90 runs, 17 finished, 1 clean, best 19.6 s
+    trouble spot: after the right gap on the way back (floor)
+```
+
+Your progress across every session:
+
+```sh
+python3 progress.py            # every race you've flown
+python3 progress.py slalom     # just the slalom
+```
+
+```
+Sensei - Garage Slalom (L4+L12)
+  session            runs  finished  clean  best      trouble spot
+  24 Nov 15:49         13         0      0  -         after the left gap (floor)
+  24 Nov 16:16         90        17      1  19.6 s    after the left gap (floor)
+```
+
+A session is a group of flights with no gap longer than 20 minutes.
+
+### The ladder
+
+Each drill has three ranks, and each rank has to be earned within **one session**, so it means
+you can do it on the day:
+
+| Drill | Bronze | Silver | Gold |
+|---|---|---|---|
+| Garage Line | finish 3 runs | 3 clean runs | 5 clean runs at 25 km/h or slower |
+| Garage Slalom (after Garage Line Silver) | finish 3 runs | 3 clean runs | 3 clean runs in a row |
+| Ouroboros (after Garage Slalom Silver) | reach checkpoint 15 | reach checkpoint 25 | finish |
+
+```sh
+python3 ladder.py          # your rank on each drill, and what the next rank needs
+python3 ladder.py weeks    # best rank per drill, week by week
+```
+
+The coach announces a new rank as soon as you earn it: *"New rank: Silver on the Garage Line."*
+Ranks are defined in `LADDER` at the top of `ladder.py`.
+
+### The session report
+
+When you stop the logger, a report opens in your browser. Make one for any day with
+`python3 report.py 2026-11-24 --open`. For each drill in the session it shows:
+
+- your rank, and the session's numbers next to your previous session's
+- the **biggest problem**, in one sentence, compared with your best run
+- **the course from above**: every run in gray, your best run coloured by height, and every floor
+  touch, ceiling touch and crash marked (hover for details)
+- **height along the course**, inside the band of the checkpoint boxes: your typical run this
+  session against your best run (hover to read off values)
+- the section table, and your sessions over time
+
+Reports are saved as `sessions/<date>/report_<time>.html`.
+
+### Section by section, against your best run
+
+```sh
+python3 progress.py sections slalom
+```
+
+```
+Sensei - Garage Slalom (L4+L12): session 24 Nov 16:16 (90 runs), section by section, worst first
+  compared with your best clean run (flight_164136, 23.5 s)
+  section                                     problems   lowest point        sink       speed
+                                               per run     you / best  you / best  you / best
+  after the right gap on the way back             0.96    0.03 / 0.69   1.3 / 0.5     16 / 18
+  at the turnaround                               0.49    0.21 / 0.93   1.2 / 0.9     20 / 20
+  ...
+```
+
+Each run is split into **sections**, the stretches between consecutive checkpoints. The table
+shows your latest session's typical numbers for each section next to your **best clean run**
+(the clean run that kept the most room above the floor). The worst section is listed first.
+In the example, the right gap on the way back is the problem. You fly it at the same speed as your
+best run, but sink more than twice as fast, so the fix is height and throttle, not slowing down.
+
+Scored runs are kept in `sessions/runs.jsonl`, so reports are instant. A new flight is scored
+the first time a report needs it. `python3 runs.py --rebuild` rescores everything.
+
+### Every run, in detail
+
+The logger also prints one line per run:
 
 ```
 Race Sensei - Garage Line (L12): FINISHED in 11.1 s - clean
@@ -114,6 +210,10 @@ point, by which one you actually flew through. A race is skipped if its track is
 for example a race built on one of Liftoff's own built-in tracks, which aren't stored as files
 on your Mac.
 
+**Free flight on a drill map.** Liftoff's telemetry doesn't say whether you're in race mode. So
+if you fly through a drill's start box in free flight, fpv-sensei treats it as a drill run: the
+voice goes quiet and you get a run summary.
+
 ## Making your own drill
 
 Drills are defined in `make_tracks.py` as plain Python dictionaries:
@@ -130,6 +230,8 @@ GARAGE_LINE = {
     },
     "cones": [(15.6, 2)],                       # extra floor cones (e.g. the turnaround mark)
     "order": ["b1", "b2", ..., "b2", "b1"],     # the order to fly through the boxes
+    "added": "2026-11-24 14:40",                # flights before this aren't counted as runs of it
+    "labels": {"b1": "first box", ...},         # spoken names, for feedback between runs
 }
 ```
 

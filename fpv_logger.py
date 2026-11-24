@@ -95,6 +95,8 @@ def main():
     ap.add_argument("--port", type=int, default=9001)
     ap.add_argument("--out", default="sessions")
     ap.add_argument("--coach", action="store_true", help="speak live coaching cues (coach.py)")
+    ap.add_argument("--space", choices=["indoor", "outdoor"],
+                    help="force the coach's indoor/outdoor profile (default: decided from the map)")
     args = ap.parse_args()
 
     out_dir = Path(args.out)
@@ -108,7 +110,14 @@ def main():
     coach = None
     if args.coach:
         from coach import Coach
-        coach = Coach()
+        coach = Coach(space=args.space)
+    try:   # races on this Mac, for scoring drill runs and feedback between them
+        import progress
+        import tracks
+        races, session = tracks.load_races(), progress.Session()
+    except Exception as e:
+        races, session = [], None
+        print(f"(race scoring off: {e})")
 
     def end_flight(f):
         kept = f.close()
@@ -117,15 +126,19 @@ def main():
             if kept:
                 try:
                     from debrief import summarize
-                    print("\n" + summarize(str(f.path)) + "\n")
+                    print("\n" + summarize(str(f.path), space=args.space) + "\n")
                 except Exception as e:      # never let the debrief stop the logger
                     print(f"(debrief failed: {e})")
-        if kept:
+        if kept and session:
             try:
-                from tracks import flight_line
-                line = flight_line(str(f.path))
-                if line:
-                    print(line + "\n")
+                s = tracks.score(f.path, races)
+                if s:
+                    said, tip, status = session.add(s)
+                    print(tracks.result_line(s))
+                    print(f"  Coach: {said}" + (f" {tip}" if tip else ""))
+                    print(f"  {status}\n")
+                    if coach:
+                        coach.voice.say(said + (f" {tip}" if tip else ""), interrupt=True)
             except Exception as e:
                 print(f"(race scoring failed: {e})")
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -188,6 +201,17 @@ def main():
         if flight:
             end_flight(flight)
         sock.close()
+        if session and session.runs:
+            print(session.report())
+            try:                     # the picture of this session, opened in the browser
+                import subprocess
+                import report
+                out = report.build()
+                if out:
+                    print(f"\nReport: {out}")
+                    subprocess.run(["open", str(out)])
+            except Exception as e:
+                print(f"(report failed: {e})")
         print("\nStopped.")
 
 

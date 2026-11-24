@@ -16,7 +16,8 @@ import knowledge
 from analysis.load import load_flight
 from coach import Coach, Voice
 from detect_coordination import SKID_DEG, find_turns as coord_turns, sideslip
-from detect_height_loss import LOSS_LIMIT_M, find_turns as height_turns
+import tracks
+from detect_height_loss import INDOOR_LOSS_LIMIT_M, LOSS_LIMIT_M, find_turns as height_turns
 
 # Weight per problem: the pilot's stated weak spots count more.
 WEIGHT = {"height_turns": 3, "skidding": 3, "floor": 3, "backwards": 2,
@@ -24,35 +25,37 @@ WEIGHT = {"height_turns": 3, "skidding": 3, "floor": 3, "backwards": 2,
 RATE_FULL = 4.0   # events per minute that count as "every time" for event-type problems
 
 
-def coach_events(path):
+def coach_events(path, space=None):
     """Every cue-worthy moment in the flight (all cues on, no talking cooldowns)."""
     with open(path, newline="") as f:
         rows = list(csv.reader(f))[1:]
     ts = sorted(float(b[0]) - float(a[0]) for a, b in zip(rows, rows[1:]))
     low_rate = bool(ts) and ts[len(ts) // 2] > 0.03
     coach = Coach(voice=Voice(enabled=False), echo=False, check_sticks=not low_rate,
-                  gate=False, pace=False)
+                  gate=False, pace=False, space=space)
     coach.start()
     for r in rows:
         coach.feed([float(x) for x in r])
     return coach.events, low_rate
 
 
-def find_issues(path):
+def find_issues(path, space=None):
     d = load_flight(path)
     if d is None:
         return None, []
     minutes = max((d["t"][-1] - d["t"][0]) / 60, 0.25)
-    events, low_rate = coach_events(path)
+    events, low_rate = coach_events(path, space)
+    space = space or tracks.space_at(d["pos_x"][0], d["pos_z"][0], tracks.load_races())
+    limit = INDOOR_LOSS_LIMIT_M if space == "indoor" else LOSS_LIMIT_M
     count = lambda key: sum(e[1] == key for e in events)
     issues = []
 
     ht = height_turns(d)
-    bad = [x for x in ht if x["loss90"] > LOSS_LIMIT_M]
+    bad = [x for x in ht if x["loss90"] > limit]
     if bad:
         issues.append(("height_turns", len(bad) / len(ht),
                        f"Losing height in turns: {len(bad)} of {len(ht)} banked turns lost more than "
-                       f"{LOSS_LIMIT_M} m per 90°, worst {max(x['loss'] for x in bad):.1f} m"))
+                       f"{limit} m per 90°, worst {max(x['loss'] for x in bad):.1f} m"))
 
     ct = coord_turns(d, sideslip(d))
     skids = [x for x in ct if x["slip"] >= SKID_DEG]
@@ -77,8 +80,8 @@ def find_issues(path):
     return {"minutes": minutes, "low_rate": low_rate}, issues
 
 
-def summarize(path, preview=False):
-    info, issues = find_issues(path)
+def summarize(path, preview=False, space=None):
+    info, issues = find_issues(path, space)
     if info is None:
         return f"{path}: nothing to debrief (too short or barely moved)"
     replay_note = "  Note: on outdoor replays, ground height is measured from the take-off point." \

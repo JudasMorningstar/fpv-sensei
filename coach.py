@@ -12,6 +12,12 @@ Cues:
   "Smooth"           a stick moved too abruptly
   "Hold speed"       speed drifting during a straight pass
 
+Indoors (a map in tracks.INDOOR_MAPS, or --space indoor) a turn only counts as clean if it lost
+under 0.3 m, because a garage has about 2 m of room, not 20.
+
+On a drill (once you fly through a race's start box) the coach goes quiet: mid-run cues come too
+late to act on, so feedback is given between runs instead (see progress.py). Cues are still logged.
+
 Cues from Joshua Bardwell's Learn to Fly lessons. Each is off until its lesson points are
 verified (python3 knowledge.py):
   "Lean into the turn"  path turning but sliding sideways (skid)    L5.5, L5.9, L6.5
@@ -19,7 +25,7 @@ verified (python3 knowledge.py):
   "Safety position"     drifting sideways/backwards at low speed     L4.7
 
 Live:   python3 fpv_logger.py --coach
-Replay: python3 coach.py [--preview] sessions/<date>/flight_x.csv   (prints the cues it would have spoken;
+Replay: python3 coach.py [--preview] [--space indoor|outdoor] sessions/<date>/flight_x.csv   (prints the cues it would have spoken;
         --preview also shows Bardwell cues that are still waiting on verification)
 """
 import csv
@@ -29,6 +35,7 @@ import sys
 from collections import deque
 
 import knowledge
+import tracks
 from analysis.load import bank_deg, tilt_deg
 
 # Turns (matches detect_height_loss.py)
@@ -74,6 +81,11 @@ DRIFT_MIN_SPEED, DRIFT_MAX_SPEED = 1.0, 5.0
 DRIFT_HOLD_S = 0.7
 FLIP_TILT_DEG = 100.0
 
+# Indoor profile: replaces the matching values above when flying indoors.
+INDOOR = {
+    "LOSS_LIMIT_M": 0.3,           # a turn that loses more than this is "Lost height" (2 m garage)
+}
+
 # Talking
 GLOBAL_COOLDOWN_S = 3.0      # never speak more often than this
 CUE_COOLDOWN_S = 6.0         # same cue not repeated sooner than this
@@ -90,20 +102,24 @@ class Voice:
         self.enabled = enabled
         self.proc = None
 
-    def say(self, text):
+    def say(self, text, interrupt=False):
+        """interrupt: stop whatever is being said (for the run summary, which must not be dropped)."""
         if not self.enabled:
             return True
         if self.proc and self.proc.poll() is None:
-            return False
+            if not interrupt:
+                return False
+            self.proc.terminate()
         self.proc = subprocess.Popen(["say", "-r", "230", text],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
 
 
 class Coach:
-    def __init__(self, voice=None, echo=True, check_sticks=True, gate=True, pace=True):
+    def __init__(self, voice=None, echo=True, check_sticks=True, gate=True, pace=True, space=None):
         """gate: only use Bardwell cues whose lesson points are verified.
-        pace: apply the talking cooldowns (off when the debrief just wants every event)."""
+        pace: apply the talking cooldowns (off when the debrief just wants every event).
+        space: "indoor" / "outdoor" to force a profile; None = decide from the spawn point."""
         self.voice = voice or Voice()
         self.check_sticks = check_sticks   # off for 10 Hz replays: too coarse to judge
         self.echo = echo
@@ -111,6 +127,11 @@ class Coach:
         kb = knowledge.load()
         self.enabled = {key: (not gate) or knowledge.feature_on(f, kb) for key, f in GATED.items()}
         self.cue_file = None
+        self.space_forced = space
+        try:
+            self.races = tracks.load_races()
+        except Exception:            # no Liftoff folders: still coach, just never in drill mode
+            self.races = []
         self.reset()
 
     # ---- flight lifecycle -------------------------------------------------------------
@@ -146,6 +167,11 @@ class Coach:
         self.pass_start = None
         self.heading_prev = None
         self.heading_unwrapped = 0.0
+        self.space = self.space_forced or "outdoor"
+        self.p = self._profile(self.space)
+        self.start_boxes = []      # start box of every race that begins at this spawn
+        self.on_drill = False      # flew through one of them: stay quiet for the rest of the run
+        self.prev_pos = None
 
     # ---- per packet -------------------------------------------------------------------
 
@@ -157,8 +183,12 @@ class Coach:
         speed = math.hypot(vx, vz)
         bank = bank_deg(qx, qy, qz, qw)
         heading = self._heading(vx, vz, speed)
-        if self.ground_y is None:
+        if self.ground_y is None:            # first packet: where are we?
             self.ground_y = y
+            x, z = v[1], v[3]
+            self.space = self.space_forced or tracks.space_at(x, z, self.races)
+            self.p = self._profile(self.space)
+            self.start_boxes = tracks.start_boxes_at(x, z, self.races)
 
         self._turns(t, y, vy, bank, speed, heading)
         self._ground(t, y, vy, speed)
@@ -166,6 +196,19 @@ class Coach:
             self._sticks(t, roll, pitch, yaw)
         self._speed(t, bank, speed)
         self._slip(t, y, speed, heading, qx, qy, qz, qw)
+        if self.start_boxes and not self.on_drill:
+            pos = {"t": t, "pos_x": v[1], "pos_y": y, "pos_z": v[3]}
+            if self.prev_pos and any(tracks.crossed(self.prev_pos, pos, b) for b in self.start_boxes):
+                self.on_drill = True
+            self.prev_pos = pos
+
+    @staticmethod
+    def _profile(space):
+        p = {"LOW_TIME_TO_GROUND_S": LOW_TIME_TO_GROUND_S, "LOSS_LIMIT_M": LOSS_LIMIT_M,
+             "SINK_CUE_MS": SINK_CUE_MS}
+        if space == "indoor":
+            p.update(INDOOR)
+        return p
 
     def _heading(self, vx, vz, speed):
         self.heading_prev_v = (vx, vz)
@@ -190,7 +233,7 @@ class Coach:
         if bank > TURN_EXIT_BANK_DEG and speed > MIN_TURN_SPEED:
             tr["low"] = min(tr["low"], y)
             if not tr["descent"] and not tr["cued"]:
-                if vy < -SINK_CUE_MS:
+                if vy < -self.p["SINK_CUE_MS"]:
                     self.sink_since = self.sink_since if self.sink_since is not None else t
                     if t - self.sink_since >= SINK_CUE_HOLD_S:
                         tr["cued"] = self._cue(t, "Throttle", f"sinking {vy:.1f} m/s, bank {bank:.0f}")
@@ -204,15 +247,16 @@ class Coach:
             return
         loss = tr["y0"] - tr["low"]
         detail = f"{turned:.0f} deg, {dur:.1f}s, lost {loss:.1f} m"
-        if loss > LOSS_LIMIT_M:
+        if loss > self.p["LOSS_LIMIT_M"]:
             n = round(loss)
-            self._cue(t, f"Lost {n} metre{'s' if n != 1 else ''}", detail, key="turn")
+            text = f"Lost {n} metre{'s' if n != 1 else ''}" if n >= 1 else "Lost height"
+            self._cue(t, text, detail, key="turn")
         else:
             self._cue(t, "Clean turn", detail, key="turn")
 
     def _ground(self, t, y, vy, speed):
         h = y - self.ground_y
-        if 0.2 < h < LOW_HEIGHT_M and vy < 0 and speed > LOW_MIN_SPEED and h / -vy < LOW_TIME_TO_GROUND_S:
+        if 0.2 < h < LOW_HEIGHT_M and vy < 0 and speed > LOW_MIN_SPEED and h / -vy < self.p["LOW_TIME_TO_GROUND_S"]:
             self._cue(t, "Height", f"{h:.1f} m up, sinking {vy:.1f} m/s")
 
     def _sticks(self, t, roll, pitch, yaw):
@@ -298,20 +342,21 @@ class Coach:
             return False
         if t - self.last_by_cue.get(key, -math.inf) < CUE_COOLDOWN_S:
             return False
-        if self.pace and not self.voice.say(text) and not urgent:
+        quiet = self.on_drill
+        if self.pace and not quiet and not self.voice.say(text) and not urgent:
             return False
         self.last_spoken = t
         self.last_by_cue[key] = t
         self.events.append((t, key, text, detail))
         if self.cue_file:
-            self.cue_writer.writerow([f"{t:.2f}", text, detail])
-        if self.echo:
+            self.cue_writer.writerow([f"{t:.2f}", text, detail + (" (drill: not spoken)" if quiet else "")])
+        if self.echo and not quiet:
             sys.stdout.write(f"\n  >> {t:6.1f}s  {text:<14} {detail}\n")
             sys.stdout.flush()
         return True
 
 
-def replay(path, preview=False):
+def replay(path, preview=False, space=None):
     """Run a saved flight through the coach, as if it were live (no timing, just the cues)."""
     with open(path, newline="") as f:
         rows = list(csv.reader(f))
@@ -321,19 +366,26 @@ def replay(path, preview=False):
         return
     ts = sorted(float(b[0]) - float(a[0]) for a, b in zip(rows, rows[1:]))
     low_rate = ts[len(ts) // 2] > 0.03     # Liftoff replays are ~10 Hz, the UDP log ~100 Hz
-    coach = Coach(voice=Voice(enabled=False), check_sticks=not low_rate, gate=not preview)
+    coach = Coach(voice=Voice(enabled=False), check_sticks=not low_rate, gate=not preview, space=space)
     coach.start()
     print(f"{path}" + ("  (10 Hz replay: 'Smooth' check off)" if low_rate else ""))
-    for r in rows:
+    for i, r in enumerate(rows):
         coach.feed([float(x) for x in r])
+        if i == 0:
+            print(f"  space: {coach.space}" + (f", drill spawn ({len(coach.start_boxes)} races)" if coach.start_boxes else ""))
     coach.end()
 
 
 if __name__ == "__main__":
-    preview = "--preview" in sys.argv
-    paths = [a for a in sys.argv[1:] if a != "--preview"]
+    args = sys.argv[1:]
+    preview = "--preview" in args
+    space = None
+    if "--space" in args:
+        space = args[args.index("--space") + 1]
+        args = [a for a in args if a not in ("--space", space)]
+    paths = [a for a in args if a != "--preview"]
     if not paths:
         print(__doc__)
         sys.exit(1)
     for p in paths:
-        replay(p, preview)
+        replay(p, preview, space)
