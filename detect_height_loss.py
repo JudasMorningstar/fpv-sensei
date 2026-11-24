@@ -23,6 +23,7 @@ MIN_SPEED = 3.0           # m/s horizontal
 MIN_HEADING_CHANGE = 20.0  # deg
 MAX_TURN_S = 5.0
 LOSS_LIMIT_M = 1.5        # m lost per 90 deg of heading change
+INDOOR_LOSS_LIMIT_M = 0.5 # same, indoors (about 2 m of room; see coach.INDOOR)
 DESCENT_ENTRY_MS = 1.5    # already sinking faster than this at entry -> deliberate descent
 
 

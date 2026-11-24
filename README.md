@@ -31,6 +31,7 @@ Race Sensei - Garage Line (L12): FINISHED in 11.1 s - clean
 | **Debrief** | After each flight: the one main thing to work on, plus anything else it saw. |
 | **Drills inside Liftoff** | Practice tracks you fly in Liftoff's own race mode, e.g. a low-ceiling line and a pillar slalom in the Minus Two garage. |
 | **Race scoring** | Checkpoints passed, missed ones, floor and ceiling touches, and what ended each run, for any Liftoff race including Steam Workshop ones. |
+| **Feedback between runs** | On a drill, the coach stays quiet while you fly. Between runs it says one plain sentence ("Down after the right gap on the way back") and tips on your trouble spot. `progress.py` shows every session over time. |
 | **Lesson-based advice** | Advice is linked to timestamps in Joshua Bardwell's *Learn to Fly* series. It only appears once you've watched the clip and confirmed the summary. |
 | **Analysis tools** | Height loss in turns, turn coordination (sideslip), and imports of Liftoff's own replays. |
 
