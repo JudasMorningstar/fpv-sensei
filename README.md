@@ -59,6 +59,10 @@ python3 fpv_logger.py --coach
 Leave the logger running while you fly. Each flight is saved to `sessions/<date>/` and gets a
 debrief as soon as you crash or reset. Stop the logger with Ctrl+C.
 
+To skip the Terminal step, run `python3 coach_service.py install` once: the coach then starts
+whenever Liftoff opens and stops when you quit it (see
+[Start the coach with Liftoff](docs/setup.md#5-start-the-coach-with-liftoff-optional)).
+
 Full instructions, including how to check telemetry is working, are in **[docs/setup.md](docs/setup.md)**.
 
 ## Guides

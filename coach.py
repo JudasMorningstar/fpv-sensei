@@ -52,6 +52,7 @@ LOSS_LIMIT_M = 1.0           # verdict: lost more than this -> "Lost N metres"
 # Ground
 LOW_HEIGHT_M = 1.5           # above the launch height
 LOW_TIME_TO_GROUND_S = 0.5   # at this sink rate you'd hit the ground within this long
+CUE_RATE_WPM = 230            # live cues are spoken this fast (words/min) so they finish quickly
 LOW_MIN_SPEED = 2.0          # m/s horizontal; slower than this is probably a landing
 
 # Sticks (roll/pitch/yaw, full range -1..1). Your p99 today was ~2/s.
@@ -110,7 +111,9 @@ class Voice:
             if not interrupt:
                 return False
             self.proc.terminate()
-        self.proc = subprocess.Popen(["say", "-r", "230", text],
+        # short live cues are sped up; the between-run sentences use the voice's natural pace
+        rate = [] if interrupt else ["-r", str(CUE_RATE_WPM)]
+        self.proc = subprocess.Popen(["say", *rate, text],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
 

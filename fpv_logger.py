@@ -13,6 +13,7 @@ Usage:
   python3 fpv_logger.py               # listen on 127.0.0.1:9001
   python3 fpv_logger.py --port 9001 --out sessions
   python3 fpv_logger.py --coach       # also speak live coaching cues (see coach.py)
+  python3 fpv_logger.py --coach --with-liftoff   # stop by itself when Liftoff quits (start_coach.sh)
 Stop with Ctrl+C.
 
 No dependencies beyond the Python standard library.
@@ -23,6 +24,7 @@ import csv
 import math
 import socket
 import struct
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -39,6 +41,13 @@ FIELDS = [
 PACKET = struct.Struct("<" + "f" * len(FIELDS))  # little-endian floats
 IDLE_GAP_S = 3.0        # no packets this long -> close the flight
 MIN_FLIGHT_S = 2.0      # throw away flights shorter than this (instant crashes / menu blips)
+LIFTOFF_CHECK_S = 3.0   # --with-liftoff: look for the Liftoff process this often
+LIFTOFF_WAIT_S = 180.0  # --with-liftoff: give up if Liftoff hasn't started within this long
+
+
+def liftoff_running():
+    """Is the Liftoff game open? (its macOS process is called 'Liftoff')"""
+    return subprocess.run(["pgrep", "-x", "Liftoff"], capture_output=True).returncode == 0
 
 
 def bank_angle_deg(qx, qy, qz, qw):
@@ -97,6 +106,8 @@ def main():
     ap.add_argument("--coach", action="store_true", help="speak live coaching cues (coach.py)")
     ap.add_argument("--space", choices=["indoor", "outdoor"],
                     help="force the coach's indoor/outdoor profile (default: decided from the map)")
+    ap.add_argument("--with-liftoff", action="store_true",
+                    help="end the session and stop when Liftoff quits (used by start_coach.sh)")
     args = ap.parse_args()
 
     out_dir = Path(args.out)
@@ -145,6 +156,10 @@ def main():
     sock.bind((args.host, args.port))
     sock.settimeout(0.5)
     print(f"Listening on {args.host}:{args.port} - start flying in Liftoff (Ctrl+C to stop)")
+    if coach:
+        coach.voice.say("Coach ready.")
+    started, last_check, liftoff_seen = time.time(), 0.0, False
+    live = sys.stdout.isatty()
 
     flight = None
     last_packet = 0.0
@@ -153,6 +168,16 @@ def main():
 
     try:
         while True:
+            if args.with_liftoff and time.time() - last_check > LIFTOFF_CHECK_S:
+                last_check = time.time()
+                if liftoff_running():
+                    liftoff_seen = True
+                elif liftoff_seen:
+                    print("\nLiftoff closed - ending the session.")
+                    break
+                elif last_check - started > LIFTOFF_WAIT_S:
+                    print("\nLiftoff didn't start - stopping.")
+                    break
             try:
                 data, _ = sock.recvfrom(1024)
             except socket.timeout:
@@ -185,7 +210,7 @@ def main():
             if coach:
                 coach.feed(vals)
 
-            if now - last_print > 0.1:  # live readout, 10x/s
+            if live and now - last_print > 0.1:  # live readout, 10x/s (not when logging to a file)
                 bank = bank_angle_deg(*vals[4:8])
                 vx, vy, vz = vals[8:11]
                 speed_kmh = math.sqrt(vx * vx + vy * vy + vz * vz) * 3.6
@@ -204,12 +229,16 @@ def main():
         if session and session.runs:
             print(session.report())
             try:                     # the picture of this session, opened in the browser
-                import subprocess
                 import report
                 out = report.build()
                 if out:
                     print(f"\nReport: {out}")
                     subprocess.run(["open", str(out)])
+                    if coach:          # let the last run's sentence finish first
+                        if coach.voice.proc:
+                            coach.voice.proc.wait()
+                        coach.voice.say("Session over. Your report is open.")
+                        coach.voice.proc and coach.voice.proc.wait()
             except Exception as e:
                 print(f"(report failed: {e})")
         print("\nStopped.")

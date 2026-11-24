@@ -69,8 +69,35 @@ Without `--coach` the logger only records. You can analyse flights later (see [a
 | `--port` | `9001` | must match `EndPoint` in `TelemetryConfiguration.json` |
 | `--host` | `127.0.0.1` | address to listen on |
 | `--out` | `sessions` | where flights are saved |
+| `--with-liftoff` | off | end the session and stop when Liftoff quits (used by `coach_service.py`) |
 
-Stop with **Ctrl+C**. The flight in progress is saved first.
+Stop with **Ctrl+C**. The flight in progress is saved first. When a session included drill runs,
+it prints a summary and opens the [session report](drills.md#the-session-report).
+
+## 5. Start the coach with Liftoff (optional)
+
+Instead of running the logger in Terminal, you can have the coach start by itself whenever
+Liftoff opens:
+
+```sh
+python3 coach_service.py install
+```
+
+This adds a small macOS login item that checks every 5 seconds whether Liftoff is open. When it
+is, it starts the coach and you hear "Coach ready". When you quit Liftoff, the coach finishes the
+session: it says "Session over", opens your report and stops. While Liftoff is closed only that
+quick check runs. Everything the coach prints goes to `sessions/coach.log`.
+
+```sh
+python3 coach_service.py status      # is it on, and is the coach running?
+python3 coach_service.py uninstall   # turn it off
+```
+
+If you move the fpv-sensei folder, run `install` again. If you start `fpv_logger.py` by hand
+while it's on, the login item sees it and doesn't start a second one.
+
+(Steam's per-game launch options can't be used for this on macOS: Steam fails to start the
+game when they point at a script.)
 
 ## Where things are saved
 
@@ -79,7 +106,10 @@ sessions/
   2026-11-24/
     flight_145119.csv         one row per telemetry packet (~100 per second)
     flight_145119_cues.csv    every cue the coach gave during that flight
+    report_1616.html          session report (drill sessions)
     replay_093412_MinusTwo.csv / .json   imported Liftoff replays (see analysis.md)
+  runs.jsonl                  every scored drill run (history, ladder)
+  coach.log                   output of the coach when it starts with Liftoff
 replays/                      untouched copies of Liftoff's replay files
 ```
 
