@@ -20,21 +20,52 @@ NS = uuid.UUID("6f0c3c1e-6b55-4f1e-9a52-5e17ce5e0001")   # fixed namespace for o
 OUT = Path(__file__).parent / "tracks"
 
 # ---- drill definitions ---------------------------------------------------------------------
-# Garage Line (Bardwell Lesson 12): slow straight line down Minus Two's spawn lane, about 1 m up,
-# off the floor and the ceiling. Out through 5 boxes, turn around past the last cone, back again.
-# The boxes only cover 0.4-1.8 m, so in-game a floor or ceiling skim is a missed checkpoint.
-# Lane x=15.6 is where Liftoff spawns you and where you have flown most (clear of pillars).
+# Each drill: checkpoint boxes (with a floor cone under each), extra cones, and the order to fly
+# them in. Box "face": "z" = you fly through it along the garage (north/south), "x" = across it.
+# All boxes span 0.4-1.8 m (Lesson 12's "about 1 m, off the floor and ceiling"), so a floor or
+# ceiling skim misses the checkpoint in-game.
+#
+# Minus Two layout (worked out from logged crashes and the Ouroboros race): pillars stand on a
+# 7.8 m grid at x = 3.9 + 7.8i and z = 3.9 + 7.8j (e.g. x 11.7 / 19.5, z -42.9 / -50.7). Open lanes
+# run between them (x = 7.8, 15.6, 23.4 ...; z = -46.8, -39.0 ...). Liftoff spawns you at
+# (15.8, -66.5) facing north up lane x = 15.6.
+BOX_Y, BOX_H = 1.1, 1.4
+
 GARAGE_LINE = {
+    # Lesson 12: slow straight line up the spawn lane, turn around past the last cone, back again.
     "key": "garage-line",
     "name": "Sensei - Garage Line (L12)",
     "description": "Bardwell Learn to Fly lesson 12 drill. Fly slowly at about 1 m: out through 5 boxes, "
                    "turn around past the last cone, back through them. Boxes span 0.4-1.8 m.",
     "env": "MinusTwo",
-    "lane_x": 15.6,
-    "box_z": [-56, -44, -32, -20, -8],
-    "box_y": 1.1, "box_h": 1.4, "box_w": 3.5,
-    "turn_cone_z": 2,
+    "boxes": {f"b{i}": {"pos": (15.6, z), "face": "z", "width": 3.5}
+              for i, z in enumerate([-56, -44, -32, -20, -8], 1)},
+    "cones": [(15.6, 2)],
+    "order": ["b1", "b2", "b3", "b4", "b5", "b5", "b4", "b3", "b2", "b1"],
 }
+
+GARAGE_SLALOM = {
+    # Garage Line plus tight S-turns (Lessons 4 and 12): weave around two pillars of the x = 11.7
+    # column (the same gaps Ouroboros checkpoints 4-6 use), carry on up the lane, turn around past
+    # the cone, and weave back. Every turn has to hold height inside the 0.4-1.8 m band.
+    "key": "garage-slalom",
+    "name": "Sensei - Garage Slalom (L4+L12)",
+    "description": "Bardwell lessons 4 and 12. Garage Line with a pillar slalom: start box, cut left "
+                   "through the gap at the first glowing cone, right through the next, up the lane, "
+                   "turn around past the last cone, and weave back. Boxes span 0.4-1.8 m.",
+    "env": "MinusTwo",
+    "boxes": {
+        "start": {"pos": (15.6, -58.5), "face": "z", "width": 3.5},    # between pillars at z -58.5
+        "left":  {"pos": (11.7, -46.8), "face": "x", "width": 6.0},    # gap between pillars z -50.7 / -42.9
+        "right": {"pos": (11.7, -39.0), "face": "x", "width": 6.0},    # gap between pillars z -42.9 / -35.1
+        "lane1": {"pos": (15.6, -19.5), "face": "z", "width": 3.5},
+        "lane2": {"pos": (15.6, -3.9), "face": "z", "width": 3.5},
+    },
+    "cones": [(15.6, 4)],
+    "order": ["start", "left", "right", "lane1", "lane2", "lane2", "lane1", "right", "left", "start"],
+}
+
+DRILLS = [GARAGE_LINE, GARAGE_SLALOM]
 
 
 def _id(*parts):
@@ -58,23 +89,25 @@ def _header(tag, local_id, kind, name, description):
             f"  <name>{name}</name>\n  <description>{description}</description>\n")
 
 
-def build_out_and_back(d):
-    """Track + race for a straight out-and-back drill. Returns {filename: (track_id, text)}."""
+def build_course(d):
+    """Track + race files for a drill. Returns {(folder, id, extension): text}."""
     track_id, race_id = _id(d["key"], "track"), _id(d["key"], "race")
-    x, inst, parts, box_ids = d["lane_x"], 1, [], []
-    for z in d["box_z"]:
-        parts.append(_blueprint("TrackBlueprintFlexibleFlag", "CheckpointBoxFlexible01", inst,
-                                (x, d["box_y"], z), (d["box_w"], d["box_h"], 0.1)))
-        box_ids.append(inst)
+    inst, parts, box_inst = 1, [], {}
+    for key, b in d["boxes"].items():
+        x, z = b["pos"]
+        scale = (b["width"], BOX_H, 0.1) if b["face"] == "z" else (0.1, BOX_H, b["width"])
+        parts.append(_blueprint("TrackBlueprintFlexibleFlag", "CheckpointBoxFlexible01", inst, (x, BOX_Y, z), scale))
+        box_inst[key] = inst
         parts.append(_blueprint("TrackBlueprintFlag", "DiscConeGITD01", inst + 1, (x, 0, z)))   # floor marker
         inst += 2
-    parts.append(_blueprint("TrackBlueprintFlag", "DiscConeGITD01", inst, (x, 0, d["turn_cone_z"])))
+    for x, z in d["cones"]:
+        parts.append(_blueprint("TrackBlueprintFlag", "DiscConeGITD01", inst, (x, 0, z)))
+        inst += 1
     track = (_header("Track", track_id, "TRACK", d["name"], d["description"])
              + "  <dependencies />\n" + f"  <environment>{d['env']}</environment>\n  <blueprints>\n"
              + "".join(parts) + "  </blueprints>\n  <hideDefaultSpawnpoint>false</hideDefaultSpawnpoint>\n</Track>\n")
 
-    # Out through every box, back through every box (the last one twice: out, then on the way back).
-    seq = box_ids + box_ids[::-1]
+    seq = [box_inst[k] for k in d["order"]]
     pids = [_id(d["key"], "passage", str(i)) for i in range(len(seq))]
     passages = []
     for i, (cp, pid) in enumerate(zip(seq, pids)):
@@ -97,18 +130,19 @@ def build_out_and_back(d):
 
 def main():
     install = "--install" in sys.argv
-    for kind_dir, item_id, ext in (files := build_out_and_back(GARAGE_LINE)):
-        text = files[(kind_dir, item_id, ext)]
-        name = f"{item_id}_0001{ext}"
-        local = OUT / GARAGE_LINE["key"] / name
-        local.parent.mkdir(parents=True, exist_ok=True)
-        local.write_text(text)
-        print(f"  wrote {local.relative_to(Path(__file__).parent)}")
-        if install:
-            dest = LIFTOFF / kind_dir / item_id / name
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(text)
-            print(f"  installed {dest}")
+    for d in DRILLS:
+        files = build_course(d)
+        for (kind_dir, item_id, ext), text in files.items():
+            name = f"{item_id}_0001{ext}"
+            local = OUT / d["key"] / name
+            local.parent.mkdir(parents=True, exist_ok=True)
+            local.write_text(text)
+            print(f"  wrote {local.relative_to(Path(__file__).parent)}")
+            if install:
+                dest = LIFTOFF / kind_dir / item_id / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(text)
+                print(f"  installed {dest}")
     if not install:
         print("Not installed. Run with --install to copy into Liftoff.")
 

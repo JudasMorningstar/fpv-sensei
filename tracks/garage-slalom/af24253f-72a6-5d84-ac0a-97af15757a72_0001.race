@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Race xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <gameVersion>1.7.8</gameVersion>
+  <localID>
+    <str>af24253f-72a6-5d84-ac0a-97af15757a72</str>
+    <version>1</version>
+    <type>RACE</type>
+  </localID>
+  <name>Sensei - Garage Slalom (L4+L12)</name>
+  <description>Bardwell lessons 4 and 12. Garage Line with a pillar slalom: start box, cut left through the gap at the first glowing cone, right through the next, up the lane, turn around past the last cone, and weave back. Boxes span 0.4-1.8 m.</description>
+  <dependencies>
+    <dependency>
+      <str>1021659f-70d2-5ff0-9a7a-5f87b6357302</str>
+      <version>1</version>
+      <type>TRACK</type>
+    </dependency>
+  </dependencies>
+  <requiredLaps>1</requiredLaps>
+  <validity>Valid</validity>
+  <spawnPointID>-1</spawnPointID>
+  <checkPointPassages>
+    <RaceCheckpointPassage>
+      <uniqueId>868d5d45-ba44-5345-990d-1e9931a1bebc</uniqueId>
+      <checkPointID>1</checkPointID>
+      <checkPointSubID />
+      <passageType>Start</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>70c06f56-14a2-5c44-bcf8-90b8ce30ad86</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>70c06f56-14a2-5c44-bcf8-90b8ce30ad86</uniqueId>
+      <checkPointID>3</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>ff0c62de-24ab-5c9c-8ccc-b2cb712e91fe</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>ff0c62de-24ab-5c9c-8ccc-b2cb712e91fe</uniqueId>
+      <checkPointID>5</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>0431432d-f455-5c84-b05f-c3455d74fb14</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>0431432d-f455-5c84-b05f-c3455d74fb14</uniqueId>
+      <checkPointID>7</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>3cb1f3f4-42d4-568c-b060-affbfca924b7</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>3cb1f3f4-42d4-568c-b060-affbfca924b7</uniqueId>
+      <checkPointID>9</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>9bab8ab3-60db-5c90-a74f-0a1591a3eb65</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>9bab8ab3-60db-5c90-a74f-0a1591a3eb65</uniqueId>
+      <checkPointID>9</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>6f19101a-be90-5c56-83ed-7be4b87f0e63</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>6f19101a-be90-5c56-83ed-7be4b87f0e63</uniqueId>
+      <checkPointID>7</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>f52e198a-449a-5b6c-8632-7a7e2fc95afc</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>f52e198a-449a-5b6c-8632-7a7e2fc95afc</uniqueId>
+      <checkPointID>5</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>20fd86bf-7dc4-517f-b3d4-f8a0da72cb2d</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>20fd86bf-7dc4-517f-b3d4-f8a0da72cb2d</uniqueId>
+      <checkPointID>3</checkPointID>
+      <checkPointSubID />
+      <passageType>Pass</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs>
+        <string>42863efd-0a84-57d9-b452-cbbc7e41b1fe</string>
+      </nextPassageIDs>
+    </RaceCheckpointPassage>
+    <RaceCheckpointPassage>
+      <uniqueId>42863efd-0a84-57d9-b452-cbbc7e41b1fe</uniqueId>
+      <checkPointID>1</checkPointID>
+      <checkPointSubID />
+      <passageType>Finish</passageType>
+      <directionality>Undefined</directionality>
+      <nextPassageIDs />
+    </RaceCheckpointPassage>
+  </checkPointPassages>
+  <enableCompetitiveFeaturesWithGameMods>false</enableCompetitiveFeaturesWithGameMods>
+</Race>
