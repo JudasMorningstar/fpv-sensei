@@ -62,6 +62,27 @@ Replays are 10 Hz with no gyro or velocity (velocity is calculated from position
 work for turns, height and speed but are too coarse for the stick-smoothness check.
 Format credit: [liftoff-flight-analyzer](https://github.com/HaroldHormaechea/liftoff-flight-analyzer) (MIT).
 
+## Races and drill tracks
+
+`python3 tracks.py` finds every Liftoff race on this Mac (your own, and Steam Workshop
+subscriptions) and scores flights against it: which checkpoints you passed, in order, with height,
+speed and distance off-centre at each, plus what ended the run (floor, ceiling, or wall/object).
+The flight is matched to a race by where you spawned.
+
+- `python3 tracks.py`: list races found
+- `python3 tracks.py 2026-11-24`: session report (best run, where runs stopped, why, first half vs second half)
+- The logger prints a one-line race result after each flight.
+
+Liftoff doesn't save replays of race runs, so keep the logger running when flying races.
+
+`python3 make_tracks.py --install` writes fpv-sensei's own drill tracks as ordinary Liftoff
+track and race files (the same files the in-game editor saves; the game itself isn't modified).
+Copies live in `tracks/`. Currently:
+
+- **Sensei - Garage Line (L12)** on Minus Two: Bardwell's low-ceiling drill. From the default
+  spawn, fly slowly out through 5 checkpoint boxes, turn around past the last floor cone, and fly
+  back through them. The boxes cover only 0.4-1.8 m, so a floor or ceiling skim misses one.
+
 ## Analysis
 
 - `python3 detect_height_loss.py`: height lost in banked turns

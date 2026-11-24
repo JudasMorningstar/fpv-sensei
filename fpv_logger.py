@@ -120,6 +120,14 @@ def main():
                     print("\n" + summarize(str(f.path)) + "\n")
                 except Exception as e:      # never let the debrief stop the logger
                     print(f"(debrief failed: {e})")
+        if kept:
+            try:
+                from tracks import flight_line
+                line = flight_line(str(f.path))
+                if line:
+                    print(line + "\n")
+            except Exception as e:
+                print(f"(race scoring failed: {e})")
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((args.host, args.port))
     sock.settimeout(0.5)
