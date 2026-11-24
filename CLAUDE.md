@@ -1,25 +1,32 @@
 # fpv-sensei
 
-Personal FPV flight coach for the Liftoff simulator. Read `README.md` and `fpv_logger.py` first.
+Flight coach for the Liftoff FPV simulator. Read `README.md` and the guides in `docs/` first.
 
 ## Context
 
-- The pilot is an aspiring cinematic FPV pilot. They fly a DJI Avata 2 in Manual (acro) mode, mostly outdoor nature shots, but struggle with indoor control (warehouse events).
-- Goal: objective feedback on flying so they improve faster. Focus is cinematic freestyle, not racing.
-- Weak spots: losing height in turns, control in fast sharp turns, and slow-speed precision indoors.
-- Stack: Python 3, standard library where possible, macOS.
-- Liftoff streams UDP telemetry: Timestamp, Position, Attitude, Velocity, Gyro, Input. That is 72 bytes of little-endian floats (18 floats), in Unity coordinates (Y up).
-- The logger saves one CSV per flight in `sessions/<date>/`.
+- Users are FPV pilots practising in Liftoff, aimed at **cinematic freestyle** (not racing):
+  height hold through turns, coordinated turns, smooth sticks, steady speed, indoor precision.
+- Liftoff streams UDP telemetry: Timestamp, Position, Attitude, Velocity, Gyro, Input. That's
+  18 little-endian floats (72 bytes) in Unity coordinates (Y up). See `docs/liftoff-formats.md`.
+- The logger saves one CSV per flight in `sessions/<date>/` (git-ignored personal data).
+- Drills are ordinary Liftoff track/race files written by `make_tracks.py`. Never modify the game.
+- Coaching advice comes from Joshua Bardwell's Learn to Fly series. Points stay `unverified`
+  until the pilot checks them, and only verified points reach the pilot. Never commit transcripts.
+
+## Stack
+
+Python 3.9+, standard library only, macOS (voice via `say`).
 
 ## Roadmap
 
 1. Logger (done)
-2. Mistake detectors: height loss in banked turns, stick/attitude smoothness, speed consistency, coordinated turns (roll vs yaw), line repeatability
-3. Drills (height-locked orbits, figure-8s, constant-speed passes) with progress tracked over weeks
-4. AI coach: plain-language feedback and next-drill suggestions from session stats
+2. Mistake detectors: height loss in turns, smoothness, speed consistency, coordination (done; line repeatability open)
+3. Drills inside Liftoff with race scoring (in progress); progress tracking over weeks
+4. Plain-language coaching and next-drill suggestions from session stats
 
 ## How to work
 
 - Small incremental phases, ship fast, no premature optimisation.
+- Thresholds are named constants with a comment.
 - Ask clarifying questions when things are ambiguous.
 - Present a plan and wait for approval before multi-step changes.
