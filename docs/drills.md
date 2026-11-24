@@ -91,6 +91,40 @@ Sensei - Garage Slalom (L4+L12)
 
 A session is a group of flights with no gap longer than 20 minutes.
 
+### The ladder
+
+Each drill has three ranks, and each rank has to be earned within **one session**, so it means
+you can do it on the day:
+
+| Drill | Bronze | Silver | Gold |
+|---|---|---|---|
+| Garage Line | finish 3 runs | 3 clean runs | 5 clean runs at 25 km/h or slower |
+| Garage Slalom (after Garage Line Silver) | finish 3 runs | 3 clean runs | 3 clean runs in a row |
+| Ouroboros (after Garage Slalom Silver) | reach checkpoint 15 | reach checkpoint 25 | finish |
+
+```sh
+python3 ladder.py          # your rank on each drill, and what the next rank needs
+python3 ladder.py weeks    # best rank per drill, week by week
+```
+
+The coach announces a new rank as soon as you earn it: *"New rank: Silver on the Garage Line."*
+Ranks are defined in `LADDER` at the top of `ladder.py`.
+
+### The session report
+
+When you stop the logger, a report opens in your browser. Make one for any day with
+`python3 report.py 2026-11-24 --open`. For each drill in the session it shows:
+
+- your rank, and the session's numbers next to your previous session's
+- the **biggest problem**, in one sentence, compared with your best run
+- **the course from above**: every run in gray, your best run coloured by height, and every floor
+  touch, ceiling touch and crash marked (hover for details)
+- **height along the course**, inside the band of the checkpoint boxes: your typical run this
+  session against your best run (hover to read off values)
+- the section table, and your sessions over time
+
+Reports are saved as `sessions/<date>/report_<time>.html`.
+
 ### Section by section, against your best run
 
 ```sh

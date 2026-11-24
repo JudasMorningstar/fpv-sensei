@@ -203,6 +203,15 @@ def main():
         sock.close()
         if session and session.runs:
             print(session.report())
+            try:                     # the picture of this session, opened in the browser
+                import subprocess
+                import report
+                out = report.build()
+                if out:
+                    print(f"\nReport: {out}")
+                    subprocess.run(["open", str(out)])
+            except Exception as e:
+                print(f"(report failed: {e})")
         print("\nStopped.")
 
 

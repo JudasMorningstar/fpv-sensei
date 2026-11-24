@@ -156,12 +156,42 @@ class Session:
         self.runs = defaultdict(list)      # race id -> scores, in order
         self.last_tip = {}                 # race id -> (tip, run number it was given at)
         self.started = datetime.now()
+        self.rank = {}                     # race name -> best ladder rank so far (incl. this session)
+
+    def _rank_up(self, s):
+        """'New rank: Silver on the Garage Line.' the first time this session earns a higher rank."""
+        import ladder
+        import runs
+        step = next((x for x in ladder.LADDER if x["race"] == s["race"]["name"]), None)
+        if not step:
+            return None
+        if step["race"] not in self.rank:      # best rank before this session started
+            past = sessions_for(s["race"], before=self.started)
+            best = None
+            for _, rs in past:
+                r = ladder.session_rank(step, rs)
+                best = r if ladder._better(r, best) else best
+            self.rank[step["race"]] = best
+        upto = runs._start(Path(s["path"])) or datetime.now()
+        now_runs = [r for r in runs.load() if r["race_id"] == s["race"]["id"]
+                    and self.started.replace(second=0, microsecond=0) <= datetime.fromisoformat(r["start"]) <= upto]
+        r = ladder.session_rank(step, now_runs)
+        if ladder._better(r, self.rank[step["race"]]):
+            self.rank[step["race"]] = r
+            return f"New rank: {r} on the {step['short']}."
+        return None
 
     def add(self, s):
         """Returns (sentence, tip or None, status line)."""
         rid = s["race"]["id"]
         earlier = self.runs[rid]
         said = sentence(s, earlier)
+        try:
+            up = self._rank_up(s)
+        except Exception:                  # ranks are a bonus; never break the feedback
+            up = None
+        if up:
+            said = f"{said} {up}"
         earlier.append(s)
         tip = None
         spot = trouble_spot(earlier)
