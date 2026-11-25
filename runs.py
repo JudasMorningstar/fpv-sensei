@@ -34,6 +34,14 @@ def _key(path):
     return f"{VERSION}:{st.st_size}:{int(st.st_mtime)}"
 
 
+def _safe_key(path):
+    """_key, or None if the file has just been deleted."""
+    try:
+        return _key(path)
+    except FileNotFoundError:
+        return None
+
+
 def _start(path):
     try:
         return datetime.strptime(f"{path.parent.name} {path.stem.split('_')[1]}", "%Y-%m-%d %H%M%S")
@@ -126,15 +134,19 @@ def load(races=None, rebuild=False, quiet=True):
             except (json.JSONDecodeError, KeyError):
                 pass
     files = sorted(p for p in SESSIONS.glob("*/flight_*.csv") if not p.stem.endswith("_cues"))
-    todo = [p for p in files if (r := known.get(str(p.relative_to(SESSIONS.parent)))) is None or r["key"] != _key(p)]
+    todo = [p for p in files if (r := known.get(str(p.relative_to(SESSIONS.parent)))) is None or r["key"] != _safe_key(p)]
     if todo:
         races = races if races is not None else tracks.load_races()
         if not quiet:
             print(f"Scoring {len(todo)} new flight(s)...")
         for p in todo:
+            if not p.exists():                     # the logger deletes junk flights right after writing them
+                continue
             try:
                 r = record(p, races)
             except Exception as e:                 # a broken file shouldn't stop everything
+                if not p.exists():
+                    continue
                 r = {"file": str(p.relative_to(SESSIONS.parent)), "key": _key(p), "race_id": None, "error": str(e)}
             known[r["file"]] = r
         STORE.write_text("".join(json.dumps(r) + "\n" for r in known.values()))
