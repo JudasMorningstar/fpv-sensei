@@ -13,7 +13,7 @@ smooth on the same runs". Each bar is your own best clean flight on that measure
 Usage:
   python3 ladder.py          your pilot rank, your rank on each drill, and what comes next
   python3 ladder.py weeks    best rank per drill and pilot rank, week by week
-  python3 ladder.py best     your best clean flight on each style measure (where the bars come from)
+  python3 ladder.py best     your best clean flight on each style and footage measure (where the bars come from)
 """
 import sys
 from datetime import datetime
@@ -52,7 +52,10 @@ SMOOTH_MAX_PER_MIN = 0.0    # jerky stick moments per minute; best: 0 (Slalom 24
 COORD_MIN_SHARE = 0.25      # share of turns under 10 deg sideslip; best: 1 of 4 (Slalom 24 Nov 16:41 and 21:21)
 HOLD_MIN_SHARE = 1.0        # share of banked turns within the height-loss limit; best: all (Slalom 24 Nov 16:41, 21:24, 22:13, 22:15)
 MIN_TURNS = 6               # fewer turns than this can't show a pattern: "not enough turns to judge"
-CHECK_NAMES = {"smooth": "smooth sticks", "coordinated": "coordinated turns", "height": "height held in turns"}
+CHECK_NAMES = {"smooth": "smooth sticks", "coordinated": "coordinated turns", "height": "height held in turns",
+               # footage measures (detect_footage.py): shown by `ladder.py best`, not rank checks (yet)
+               "shake": "camera shake", "snaps": "camera snaps", "pumps": "throttle pumps (straights)",
+               "wobble": "height wobble (straights)"}
 
 
 def _clean(r):
@@ -191,6 +194,7 @@ def best_style(sessions):
     """Your best clean flight on each style measure: {measure: (value, text, [run starts])}."""
     out = {}
     every = [r for rs in sessions.values() for _, runs in rs for r in runs if _clean(r) and r.get("style")]
+    foot = lambda x: x.get("footage") or {}
     for key, val, text in [
         ("smooth", lambda x: None if x["low_rate"] or not x["minutes"] else x["jerky"] / x["minutes"],
          lambda x: f"{x['jerky']} jerky moments"),
@@ -198,11 +202,17 @@ def best_style(sessions):
          lambda x: f"{x['coordinated']} of {x['turns']} turns coordinated"),
         ("height", lambda x: x["held"] / x["banked"] if x["banked"] else None,
          lambda x: f"{x['held']} of {x['banked']} banked turns held"),
+        ("shake", lambda x: foot(x).get("shake"), lambda x: f"{foot(x)['shake']:.1f} deg/s"),
+        ("snaps", lambda x: None if foot(x).get("snaps") is None else foot(x)["snaps"] / x["minutes"],
+         lambda x: f"{foot(x)['snaps']} snaps"),
+        ("pumps", lambda x: foot(x)["pumps"] / foot(x)["straight_s"] * 60 if foot(x).get("straight_s") else None,
+         lambda x: f"{foot(x)['pumps']} pumps in {foot(x)['straight_s']:.0f} s of straights"),
+        ("wobble", lambda x: foot(x).get("wobble"), lambda x: f"{foot(x)['wobble']:.1f} cm"),
     ]:
         scored = [(val(r["style"]), r) for r in every if val(r["style"]) is not None]
         if not scored:
             continue
-        pick = min if key == "smooth" else max
+        pick = max if key in ("coordinated", "height") else min
         top = pick(v for v, _ in scored)
         tops = [r for v, r in scored if v == top]
         out[key] = (top, text(tops[0]["style"]), [f"{r['race']} {r['start'][:16]}" for r in tops])
@@ -268,9 +278,9 @@ def pilot_by_week(sessions):
 def main():
     sessions = sessions_by_race()
     if sys.argv[1:] == ["best"]:
-        print("Your best clean flight on each style measure (the pilot-rank bars come from these)")
+        print("Your best clean flight on each style and footage measure (the pilot-rank bars come from these)")
         for key, (_, text, where) in best_style(sessions).items():
-            print(f"  {CHECK_NAMES[key]:<22} {text}  ({', '.join(where)})")
+            print(f"  {CHECK_NAMES[key]:<27} {text}  ({', '.join(where)})")
         return
     if sys.argv[1:] == ["weeks"]:
         pilot = pilot_by_week(sessions)

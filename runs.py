@@ -11,7 +11,8 @@ A run record:
   end ({kind, height, speed} or null), problems ([kind, place] list),
   style: for clean finished runs only, see style() (else null)
   sections: one per stretch between two consecutive checkpoints, plus the stretch where the run
-  ended: {k, place, time, min_h, h_in, h_out, sink, speed, floor, ceiling, ended}
+  ended: {k, place, time, min_h, h_in, h_out, sink, speed, wobble, floor, ceiling, ended}
+  (wobble = height wobble on that stretch's straight passes in cm, null if it had none)
 
 Usage: python3 runs.py            update the store and print a count per race
        python3 runs.py --rebuild  rescore everything
@@ -26,7 +27,7 @@ import tracks
 
 SESSIONS = Path(__file__).parent / "sessions"
 STORE = SESSIONS / "runs.jsonl"
-VERSION = 2                 # 2: style numbers on clean finished runs
+VERSION = 3                 # 2: style numbers on clean finished runs; 3: footage smoothness
 
 
 def _key(path):
@@ -49,8 +50,10 @@ def _start(path):
         return None
 
 
-def sections(rows, s):
-    """Per-stretch numbers between consecutive checkpoints (and the stretch the run ended in)."""
+def sections(rows, s, d=None):
+    """Per-stretch numbers between consecutive checkpoints (and the stretch the run ended in).
+    d: the loaded flight (analysis.load), for height wobble; None = no wobble."""
+    import detect_footage
     import progress
     race, hits = s["race"], s["hits"]
     out = []
@@ -63,12 +66,14 @@ def sections(rows, s):
         if len(seg) < 2:
             continue
         speeds = sorted((r["vel_x"] ** 2 + r["vel_z"] ** 2) ** 0.5 * 3.6 for r in seg)
+        wob = detect_footage.wobble(detect_footage.window(d, a[1], t_end))[0] if d else None
         out.append({
             "k": a[0], "place": progress.place(race, a[0]), "time": round(t_end - a[1], 2),
             "min_h": round(min(r["pos_y"] for r in seg), 2),
             "h_in": round(a[3], 2), "h_out": round(b[3], 2) if b else None,
             "sink": round(min(r["vel_y"] for r in seg), 2),
             "speed": round(speeds[len(speeds) // 2], 1),
+            "wobble": None if wob is None else round(wob, 1),
             "floor": sum(1 for kind, t in s["touch_at"] if kind == "floor" and a[1] <= t <= t_end),
             "ceiling": sum(1 for kind, t in s["touch_at"] if kind == "ceiling" and a[1] <= t <= t_end),
             "ended": None if b else s["end"]["kind"],
@@ -76,20 +81,20 @@ def sections(rows, s):
     return out
 
 
-def style(path, s, races):
+def style(path, s, races, d):
     """Style numbers for one clean finished run, measured from the start gate to the finish only
-    (take-off and landing don't count). Used by the pilot ranks in ladder.py.
-    {minutes, turns, coordinated, banked, held, jerky, low_rate, space}"""
+    (take-off and landing don't count). Used by the pilot ranks in ladder.py and the report.
+    {minutes, turns, coordinated, banked, held, jerky, low_rate, space,
+     footage: {shake, snaps, pumps, straight_s, wobble} (see detect_footage.py)}"""
     import debrief
-    from analysis.load import load_flight
+    import detect_footage
     from detect_coordination import COORDINATED_DEG, find_turns as coord_turns, sideslip
     from detect_height_loss import INDOOR_LOSS_LIMIT_M, LOSS_LIMIT_M, find_turns as height_turns
-    d = load_flight(path)
     if d is None or not s["hits"]:
         return None
     t_a, t_b = s["hits"][0][1], s["hits"][-1][1]
-    idx = [i for i, t in enumerate(d["t"]) if t_a <= t <= t_b]
-    w = {k: [v[i] for i in idx] for k, v in d.items() if isinstance(v, list) and len(v) == len(d["t"])}
+    w = detect_footage.window(d, t_a, t_b)
+    f = detect_footage.measure(d, t_a, t_b)
     space = tracks.space_at(d["pos_x"][0], d["pos_z"][0], races)
     limit = INDOOR_LOSS_LIMIT_M if space == "indoor" else LOSS_LIMIT_M
     ct, ht = coord_turns(w, sideslip(w)), height_turns(w)
@@ -97,7 +102,8 @@ def style(path, s, races):
     return {"minutes": round((t_b - t_a) / 60, 3), "space": space, "low_rate": low_rate,
             "turns": len(ct), "coordinated": sum(x["slip"] < COORDINATED_DEG for x in ct),
             "banked": len(ht), "held": sum(x["loss90"] <= limit for x in ht),
-            "jerky": sum(e[1] == "Smooth" and t_a <= e[0] <= t_b for e in events)}
+            "jerky": sum(e[1] == "Smooth" and t_a <= e[0] <= t_b for e in events),
+            "footage": {k: f[k] for k in ("shake", "snaps", "pumps", "straight_s", "wobble")} if f else None}
 
 
 def record(path, races):
@@ -113,14 +119,16 @@ def record(path, races):
     if not race:
         return {**base, "race_id": None}
     s = tracks.score(path, races, rows=rows, race=race)
+    from analysis.load import load_flight
+    d = load_flight(path)
     e = s["end"]
     return {**base, "race_id": race["id"], "race": race["name"], "total": s["total"],
             "reached": s["reached"], "finished": s["finished"], "missed": s["missed"],
             "time": round(s["time"], 2) if s["time"] is not None else None, "touches": s["touches"],
             "end": {"kind": e["kind"], "height": round(e["height"], 2), "speed": round(e["speed"], 1)} if e else None,
             "problems": [list(p) for p in progress.problems(s)],
-            "style": style(path, s, races) if s["finished"] and not any(s["touches"].values()) else None,
-            "sections": sections(rows, s)}
+            "style": style(path, s, races, d) if s["finished"] and not any(s["touches"].values()) else None,
+            "sections": sections(rows, s, d)}
 
 
 def load(races=None, rebuild=False, quiet=True):
@@ -159,6 +167,11 @@ def best_run(runs):
     return max(clean, key=lambda r: min(s["min_h"] for s in r["sections"]), default=None)
 
 
+def _median_or_none(xs):
+    xs = [x for x in xs if x is not None]
+    return statistics.median(xs) if xs else None
+
+
 def section_table(runs, reference=None):
     """Per section: how often it went wrong, typical numbers, and the reference run's numbers.
     Sorted worst first. 'trouble' = touches + crashes per time you flew into that section."""
@@ -177,6 +190,7 @@ def section_table(runs, reference=None):
                     "min_h": statistics.median(s["min_h"] for s in ss),
                     "sink": statistics.median(s["sink"] for s in ss),
                     "speed": statistics.median(s["speed"] for s in ss),
+                    "wobble": _median_or_none(s.get("wobble") for s in ss),
                     "ref": ref.get(k)})
     return sorted(out, key=lambda x: -x["trouble"])
 

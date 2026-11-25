@@ -105,7 +105,7 @@ you can do it on the day:
 ```sh
 python3 ladder.py          # your pilot rank, your rank on each drill, and what comes next
 python3 ladder.py weeks    # best rank per drill and pilot rank, week by week
-python3 ladder.py best     # your best clean flight on each style measure
+python3 ladder.py best     # your best clean flight on each style and footage measure
 ```
 
 The coach announces a new rank as soon as you earn it: *"New rank: Silver on the Garage Line."*
@@ -147,11 +147,14 @@ When you stop the logger, a report opens in your browser. Make one for any day w
 
 - your pilot rank at the top, then your rank, and the session's numbers next to your previous session's
 - the **biggest problem**, in one sentence, compared with your best run
+- **footage**: camera shake, camera snaps, throttle pumps and height wobble on straights, for
+  this session's clean runs against your best clean run (see
+  [analysis.md](analysis.md#detectors))
 - **the course from above**: every run in gray, your best run coloured by height, and every floor
   touch, ceiling touch and crash marked (hover for details)
 - **height along the course**, inside the band of the checkpoint boxes: your typical run this
   session against your best run (hover to read off values)
-- the section table, and your sessions over time
+- the section table (now with height wobble per section), and your sessions over time
 
 Reports are saved as `sessions/<date>/report_<time>.html`.
 

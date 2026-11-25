@@ -31,7 +31,7 @@ Liftoff streams telemetry if the settings folder contains `TelemetryConfiguratio
   | Position | 3 | x, y, z in metres, Unity coordinates (**Y is up**) |
   | Attitude | 4 | quaternion x, y, z, w |
   | Velocity | 3 | m/s |
-  | Gyro | 3 | pitch, roll, yaw rates |
+  | Gyro | 3 | pitch, roll, yaw rates in **deg/s**, in the drone's own frame (about its side axis, nose and up axis; checked against the attitude quaternion) |
   | Input | 4 | throttle, yaw, pitch, roll, each −1 to 1 |
 
 - The file is re-read when the drone resets. Until then, Liftoff may keep sending the old layout.

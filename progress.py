@@ -278,17 +278,20 @@ def print_sections(race, hist):
     print(f"\n{race['name']}: session {t:%d %b %H:%M} ({len(latest)} runs), section by section, worst first")
     if ref:
         print(f"  compared with your best clean run ({Path(ref['file']).stem}, {ref['time']:.1f} s)")
-    print(f"  {'section':<42}{'problems':>10}{'lowest point':>15}{'sink':>12}{'speed':>12}")
-    print(f"  {'':<42}{'per run':>10}{'you / best':>15}{'you / best':>12}{'you / best':>12}")
+    print(f"  {'section':<42}{'problems':>10}{'lowest point':>15}{'sink':>12}{'speed':>12}{'wobble':>12}")
+    print(f"  {'':<42}{'per run':>10}{'you / best':>15}{'you / best':>12}{'you / best':>12}{'you / best':>12}")
     for x in table:
         r = x["ref"] or {}
         best = lambda key, fmt: format(r[key], fmt) if key in r else "-"
         print(f"  {x['place']:<42}{x['trouble']:>10.2f}"
               f"{x['min_h']:>8.2f} / {best('min_h', '.2f'):<5}"
               f"{-x['sink']:>5.1f} / {best('sink', '.1f').lstrip('-'):<5}"
-              f"{x['speed']:>5.0f} / {best('speed', '.0f'):<5}")
+              f"{x['speed']:>5.0f} / {best('speed', '.0f'):<5}"
+              f"{'-' if x['wobble'] is None else format(x['wobble'], '.0f'):>5} / "
+              f"{'-' if r.get('wobble') is None else format(r['wobble'], '.0f'):<5}")
     print("  problems per run = floor/ceiling touches + crashes, per time you flew that section")
-    print("  lowest point in m, sink = fastest drop in m/s, speed = typical km/h")
+    print("  lowest point in m, sink = fastest drop in m/s, speed = typical km/h,")
+    print("  wobble = height wandering on straight passes in cm (- = no straight pass there)")
 
 
 def main():

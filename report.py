@@ -4,6 +4,8 @@
 At the top: your pilot rank and what the next one needs. For each race flown in the session:
   - your rank on the ladder and what the next rank needs
   - the session in numbers, against your previous session
+  - footage smoothness of the clean runs (camera shake and snaps, throttle pumps and height
+    wobble on straights), against your best clean run
   - a top-down map of the course: every run's path, your best run coloured by height,
     and every floor touch and crash
   - a height profile along the course, inside the box band, with the session's typical run and
@@ -289,6 +291,41 @@ def _bar(x, y, w, h, r=4):
 
 # ---- page ---------------------------------------------------------------------------------
 
+FOOTAGE = [  # (key, label, unit, per): per = how a run's count is turned into a rate
+    ("shake", "Camera shake", "deg/s", None),
+    ("snaps", "Camera snaps", "/min", "minutes"),
+    ("pumps", "Throttle pumps on straights", "/min", "straight_s"),
+    ("wobble", "Height wobble on straights", "cm", None),
+]
+
+
+def _foot(rec, key, per):
+    st = rec.get("style") or {}
+    f = st.get("footage") or {}
+    v = f.get(key)
+    if v is None or per is None:
+        return v
+    span = st["minutes"] if per == "minutes" else f["straight_s"] / 60
+    return v / span if span else None
+
+
+def footage_row(recs, every):
+    """Footage tiles: this session's typical clean run against your best clean run on each measure."""
+    clean = [r for r in recs if r.get("style")]
+    if not clean:
+        return '<p class="muted">Footage: no clean runs this session, so nothing to judge.</p>'
+    out = ""
+    for key, label, unit, per in FOOTAGE:
+        now = [v for r in clean if (v := _foot(r, key, per)) is not None]
+        ever = [v for r in every if r.get("style") and (v := _foot(r, key, per)) is not None]
+        if not now:
+            continue
+        val = f"{statistics.median(now):.1f} {unit}" if unit != "/min" else f"{statistics.median(now):.0f}{unit}"
+        best = (f"{min(ever):.1f} {unit}" if unit != "/min" else f"{min(ever):.0f}{unit}") if ever else "–"
+        out += (f'<div class="tile"><div class="tlabel">{esc(label)}</div><div class="tval">{val}</div>'
+                f'<div class="delta">your best clean run: {best}</div></div>')
+    return (f'<div class="tlabel" style="margin-top:10px">Footage, typical of {len(clean)} clean '
+            f'run{"s" * (len(clean) != 1)} (lower is smoother)</div><div class="tiles">{out}</div>')
 
 
 def race_section(race, recs, all_recs, races):
@@ -327,6 +364,8 @@ def race_section(race, recs, all_recs, races):
              + tile("Clean", st["clean"], pst and pst["clean"])
              + tile("Best time", best_t, (f"{pst['best']:.1f} s" if pst and pst["best"] else "–") if pst else None))
 
+    foot_html = footage_row(recs, every)
+
     step = next((x for x in ladder.LADDER if x["race"] == race["name"]), None)
     rank_html = ""
     if step:
@@ -350,6 +389,8 @@ def race_section(race, recs, all_recs, races):
                       f'<td class="num">{x["min_h"]:.2f} <span class="muted">/ {fmt("min_h", ".2f")}</span></td>'
                       f'<td class="num">{abs(x["sink"]):.1f} <span class="muted">/ {fmt("sink", ".1f")}</span></td>'
                       f'<td class="num">{x["speed"]:.0f} <span class="muted">/ {fmt("speed", ".0f")}</span></td>'
+                      f'<td class="num">{"–" if x["wobble"] is None else format(x["wobble"], ".0f")} '
+                      f'<span class="muted">/ {"–" if r.get("wobble") is None else format(r["wobble"], ".0f")}</span></td>'
                       f'<td class="num">{x["entered"]}</td></tr>')
     headline = ""
     if table and table[0]["trouble"] > 0:
@@ -371,6 +412,7 @@ def race_section(race, recs, all_recs, races):
 <section class="race">
   <h2>{esc(race['name'])}</h2>
   <div class="tiles">{tiles}{rank_html}</div>
+  {foot_html}
   <p class="headline">{headline}</p>
   <figure>
     <figcaption>The course from above, start on the left. Up is your left as you fly out. Gray: every run this session. Coloured: {'your best run, by height' if best else 'no best run yet'}.</figcaption>
@@ -391,7 +433,7 @@ def race_section(race, recs, all_recs, races):
       <h3>Sections, worst first</h3>
       <table class="sections">
         <thead><tr><th>Section</th><th class="num">Problems per pass</th><th class="num">Lowest point, m<br><span class="muted">you / best</span></th>
-        <th class="num">Fastest sink, m/s<br><span class="muted">you / best</span></th><th class="num">Speed, km/h<br><span class="muted">you / best</span></th><th class="num">Passes</th></tr></thead>
+        <th class="num">Fastest sink, m/s<br><span class="muted">you / best</span></th><th class="num">Speed, km/h<br><span class="muted">you / best</span></th><th class="num">Height wobble, cm<br><span class="muted">you / best</span></th><th class="num">Passes</th></tr></thead>
         <tbody>{rows_html}</tbody>
       </table>
       <p class="note">{ref_note} Problems = floor or ceiling touches plus crashes. "You" = this session's typical value.</p>
