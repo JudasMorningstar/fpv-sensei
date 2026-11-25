@@ -157,6 +157,7 @@ class Session:
         self.last_tip = {}                 # race id -> (tip, run number it was given at)
         self.started = datetime.now()
         self.rank = {}                     # race name -> best ladder rank so far (incl. this session)
+        self.pilot = None                  # pilot rank so far (incl. this session)
 
     def _rank_up(self, s):
         """'New rank: Silver on the Garage Line.' the first time this session earns a higher rank."""
@@ -176,9 +177,27 @@ class Session:
         now_runs = [r for r in runs.load() if r["race_id"] == s["race"]["id"]
                     and self.started.replace(second=0, microsecond=0) <= datetime.fromisoformat(r["start"]) <= upto]
         r = ladder.session_rank(step, now_runs)
+        said = []
         if ladder._better(r, self.rank[step["race"]]):
             self.rank[step["race"]] = r
-            return f"New rank: {r} on the {step['short']}."
+            said.append(f"New rank: {r} on the {step['short']}.")
+        p = self._pilot_up()
+        if p:
+            said.append(p)
+        return " ".join(said) or None
+
+    def _pilot_up(self):
+        """"You're now a Gap Threader." the first time this session earns a higher pilot rank."""
+        import ladder
+        names = [n for n, _ in ladder.PILOT_RANKS]
+        sessions = ladder.sessions_by_race()
+        if self.pilot is None:                 # pilot rank before this session started
+            before = {race: [(t, rs) for t, rs in ss if t < self.started] for race, ss in sessions.items()}
+            self.pilot = ladder.pilot_rank(before)["rank"]
+        now = ladder.pilot_rank(sessions)["rank"]
+        if names.index(now) > names.index(self.pilot):
+            self.pilot = now
+            return f"You're now a {now}."
         return None
 
     def add(self, s):
@@ -259,17 +278,20 @@ def print_sections(race, hist):
     print(f"\n{race['name']}: session {t:%d %b %H:%M} ({len(latest)} runs), section by section, worst first")
     if ref:
         print(f"  compared with your best clean run ({Path(ref['file']).stem}, {ref['time']:.1f} s)")
-    print(f"  {'section':<42}{'problems':>10}{'lowest point':>15}{'sink':>12}{'speed':>12}")
-    print(f"  {'':<42}{'per run':>10}{'you / best':>15}{'you / best':>12}{'you / best':>12}")
+    print(f"  {'section':<42}{'problems':>10}{'lowest point':>15}{'sink':>12}{'speed':>12}{'wobble':>12}")
+    print(f"  {'':<42}{'per run':>10}{'you / best':>15}{'you / best':>12}{'you / best':>12}{'you / best':>12}")
     for x in table:
         r = x["ref"] or {}
         best = lambda key, fmt: format(r[key], fmt) if key in r else "-"
         print(f"  {x['place']:<42}{x['trouble']:>10.2f}"
               f"{x['min_h']:>8.2f} / {best('min_h', '.2f'):<5}"
               f"{-x['sink']:>5.1f} / {best('sink', '.1f').lstrip('-'):<5}"
-              f"{x['speed']:>5.0f} / {best('speed', '.0f'):<5}")
+              f"{x['speed']:>5.0f} / {best('speed', '.0f'):<5}"
+              f"{'-' if x['wobble'] is None else format(x['wobble'], '.0f'):>5} / "
+              f"{'-' if r.get('wobble') is None else format(r['wobble'], '.0f'):<5}")
     print("  problems per run = floor/ceiling touches + crashes, per time you flew that section")
-    print("  lowest point in m, sink = fastest drop in m/s, speed = typical km/h")
+    print("  lowest point in m, sink = fastest drop in m/s, speed = typical km/h,")
+    print("  wobble = height wandering on straight passes in cm (- = no straight pass there)")
 
 
 def main():

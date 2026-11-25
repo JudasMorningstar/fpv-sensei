@@ -8,6 +8,7 @@ every flight there. Pass one or more CSV paths to choose.
 ```sh
 python3 detect_height_loss.py [flight.csv ...]
 python3 detect_coordination.py [flight.csv ...]
+python3 detect_footage.py [flight.csv ...]
 ```
 
 **Height loss in turns** (`detect_height_loss.py`) finds banked turns (roll over 25°, at least
@@ -34,6 +35,27 @@ It also reports **yaw-only** time: yaw stick in use with roll centred, while the
 That's a flat skid instead of a banked turn. Yaw on a straight path is a deliberate style move,
 so it isn't counted. Turns slower than 15 km/h aren't judged either, because a slow indoor yaw
 pivot is the right technique there.
+
+**Footage smoothness** (`detect_footage.py`) grades what the camera records, not just what the
+sticks do. Clean, coordinated flying can still give bumpy footage. Lower is smoother on all four:
+
+| Measure | What it is | On video |
+|---|---|---|
+| camera shake | jitter in the rotation rates: gyro minus its own 0.3 s average, RMS in deg/s | buzz, sawing |
+| camera snaps | rotation speeding up faster than 1000 deg/s², per minute | a jerk into or out of a turn |
+| throttle pumps | throttle reversals with a swing of 0.15 or more, on straight passes, per minute | bobbing, surging |
+| height wobble | how far height strays from a straight line on straight passes, RMS in cm | the horizon floating up and down |
+
+Straight passes are stretches of at least 1 s with bank under 15° and speed over 3 m/s. In turns,
+adding throttle on the way in and easing off on the way out is expected, so throttle pumps only
+count on straights. Replays have no gyro, so shake and snaps aren't measured on them.
+
+```
+flight_164136.csv: 41 s  shake 5.5 deg/s, 0 snaps (0/min), on 21 s of straights: 7 throttle pumps (20/min), height wobble 10.1 cm
+```
+
+For drill runs, these are measured from the start gate to the finish on every clean run and shown
+in the session report. `python3 ladder.py best` shows your best clean flight on each one.
 
 ## Race scoring
 
@@ -71,7 +93,7 @@ One row per telemetry packet (about 100 per second for logged flights):
 | `pos_x`, `pos_y`, `pos_z` | position in metres. **Y is up** (Unity coordinates) |
 | `att_x`, `att_y`, `att_z`, `att_w` | attitude quaternion |
 | `vel_x`, `vel_y`, `vel_z` | velocity in m/s; `vel_y` is climb (+) or sink (−) |
-| `gyro_pitch`, `gyro_roll`, `gyro_yaw` | rotation rates (empty in replays) |
+| `gyro_pitch`, `gyro_roll`, `gyro_yaw` | the drone's own rotation rates in deg/s: about its side axis, its nose, and its up axis (`nan` in replays) |
 | `thr`, `yaw`, `pitch`, `roll` | stick positions, −1 to 1 (throttle −1 = idle) |
 
 Useful formulas, as used throughout the code (`analysis/load.py`):
