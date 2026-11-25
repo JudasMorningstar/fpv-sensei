@@ -103,19 +103,49 @@ you can do it on the day:
 | Ouroboros (after Garage Slalom Silver) | reach checkpoint 15 | reach checkpoint 25 | finish |
 
 ```sh
-python3 ladder.py          # your rank on each drill, and what the next rank needs
-python3 ladder.py weeks    # best rank per drill, week by week
+python3 ladder.py          # your pilot rank, your rank on each drill, and what comes next
+python3 ladder.py weeks    # best rank per drill and pilot rank, week by week
+python3 ladder.py best     # your best clean flight on each style measure
 ```
 
 The coach announces a new rank as soon as you earn it: *"New rank: Silver on the Garage Line."*
 Ranks are defined in `LADDER` at the top of `ladder.py`.
+
+### Pilot ranks
+
+On top of the drill ranks, you have one pilot rank. Each needs the one before it:
+
+| Pilot rank | Needs |
+|---|---|
+| Student | where everyone starts |
+| Garage Rat | Garage Line Silver |
+| Gap Threader | Garage Line Gold + Garage Slalom Silver |
+| Line Holder | Garage Slalom Gold, with smooth sticks and coordinated turns on the same runs |
+| Cinematic | Ouroboros Gold, with smooth sticks, coordinated turns and height held on the same runs |
+
+The style checks are judged only on the **clean runs that earned the medal**, all together:
+any 3 clean runs in a row for Slalom Gold, and one clean finish for Ouroboros Gold (a finish
+with a floor touch earns the Ouroboros medal but can't make you Cinematic). Each check is
+measured from the start gate to the finish:
+
+- **smooth sticks**: jerky stick moments (the same check as the coach's "Smooth" cue). Not
+  judged on 10 Hz replays.
+- **coordinated turns**: share of turns under 10° sideslip (`detect_coordination.py`)
+- **height held**: share of banked turns that lose less than the limit per 90° of turn
+  (`detect_height_loss.py`): 0.5 m indoors and 1.5 m outdoors, depending on the map
+
+A check needs at least 6 turns to be judged. Each bar is set to **your own best clean flight**
+on that measure (`python3 ladder.py best`), so to pass you have to fly every qualifying run as
+well as your best one. When your best flights get better, raise the bars (`SMOOTH_MAX_PER_MIN`,
+`COORD_MIN_SHARE`, `HOLD_MIN_SHARE` in `ladder.py`). The coach says *"You're now a Gap
+Threader."* when you move up. Check results only give numbers, never advice.
 
 ### The session report
 
 When you stop the logger, a report opens in your browser. Make one for any day with
 `python3 report.py 2026-11-24 --open`. For each drill in the session it shows:
 
-- your rank, and the session's numbers next to your previous session's
+- your pilot rank at the top, then your rank, and the session's numbers next to your previous session's
 - the **biggest problem**, in one sentence, compared with your best run
 - **the course from above**: every run in gray, your best run coloured by height, and every floor
   touch, ceiling touch and crash marked (hover for details)

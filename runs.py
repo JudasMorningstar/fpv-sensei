@@ -9,6 +9,7 @@ they're skipped next time. Bump VERSION when scoring changes and everything is r
 A run record:
   file, start (ISO time), race_id, race, total, reached, finished, missed, time, touches,
   end ({kind, height, speed} or null), problems ([kind, place] list),
+  style: for clean finished runs only, see style() (else null)
   sections: one per stretch between two consecutive checkpoints, plus the stretch where the run
   ended: {k, place, time, min_h, h_in, h_out, sink, speed, floor, ceiling, ended}
 
@@ -25,7 +26,7 @@ import tracks
 
 SESSIONS = Path(__file__).parent / "sessions"
 STORE = SESSIONS / "runs.jsonl"
-VERSION = 1
+VERSION = 2                 # 2: style numbers on clean finished runs
 
 
 def _key(path):
@@ -67,6 +68,30 @@ def sections(rows, s):
     return out
 
 
+def style(path, s, races):
+    """Style numbers for one clean finished run, measured from the start gate to the finish only
+    (take-off and landing don't count). Used by the pilot ranks in ladder.py.
+    {minutes, turns, coordinated, banked, held, jerky, low_rate, space}"""
+    import debrief
+    from analysis.load import load_flight
+    from detect_coordination import COORDINATED_DEG, find_turns as coord_turns, sideslip
+    from detect_height_loss import INDOOR_LOSS_LIMIT_M, LOSS_LIMIT_M, find_turns as height_turns
+    d = load_flight(path)
+    if d is None or not s["hits"]:
+        return None
+    t_a, t_b = s["hits"][0][1], s["hits"][-1][1]
+    idx = [i for i, t in enumerate(d["t"]) if t_a <= t <= t_b]
+    w = {k: [v[i] for i in idx] for k, v in d.items() if isinstance(v, list) and len(v) == len(d["t"])}
+    space = tracks.space_at(d["pos_x"][0], d["pos_z"][0], races)
+    limit = INDOOR_LOSS_LIMIT_M if space == "indoor" else LOSS_LIMIT_M
+    ct, ht = coord_turns(w, sideslip(w)), height_turns(w)
+    events, low_rate = debrief.coach_events(path, space)
+    return {"minutes": round((t_b - t_a) / 60, 3), "space": space, "low_rate": low_rate,
+            "turns": len(ct), "coordinated": sum(x["slip"] < COORDINATED_DEG for x in ct),
+            "banked": len(ht), "held": sum(x["loss90"] <= limit for x in ht),
+            "jerky": sum(e[1] == "Smooth" and t_a <= e[0] <= t_b for e in events)}
+
+
 def record(path, races):
     """Score one flight file into a run record (race_id None if it wasn't on a race)."""
     import progress
@@ -86,6 +111,7 @@ def record(path, races):
             "time": round(s["time"], 2) if s["time"] is not None else None, "touches": s["touches"],
             "end": {"kind": e["kind"], "height": round(e["height"], 2), "speed": round(e["speed"], 1)} if e else None,
             "problems": [list(p) for p in progress.problems(s)],
+            "style": style(path, s, races) if s["finished"] and not any(s["touches"].values()) else None,
             "sections": sections(rows, s)}
 
 

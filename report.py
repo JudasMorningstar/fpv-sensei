@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Session report: one HTML page showing how a drill session went.
 
-For each race flown in the session:
+At the top: your pilot rank and what the next one needs. For each race flown in the session:
   - your rank on the ladder and what the next rank needs
   - the session in numbers, against your previous session
   - a top-down map of the course: every run's path, your best run coloured by height,
@@ -289,6 +289,8 @@ def _bar(x, y, w, h, r=4):
 
 # ---- page ---------------------------------------------------------------------------------
 
+
+
 def race_section(race, recs, all_recs, races):
     hist = progress.sessions_for(race, races=races)
     every = [r for _, rs in hist for r in rs]
@@ -475,6 +477,12 @@ def build(date=None):
         by_race.setdefault(r["race_id"], []).append(r)
     race_by_id = {r["id"]: r for r in races}
     start = datetime.fromisoformat(session[0]["start"])
+    pilot = ladder.pilot_rank(ladder.sessions_by_race(races))
+    needs = "".join(f"<li>{esc(n)}</li>" for n in pilot["needs"])
+    pilot_html = (f'<div class="tiles"><div class="rank"><div class="tlabel">Pilot rank</div>'
+                  f'<div class="tval">{esc(pilot["rank"])}</div>'
+                  + (f'<div class="next">Next, {esc(pilot["next"])}:<ul>{needs}</ul></div>' if pilot["next"]
+                     else '<div class="next">Top rank.</div>') + '</div></div>')
     body = "".join(race_section(race_by_id[rid], recs, all_recs, races)
                    for rid, recs in by_race.items() if rid in race_by_id)
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -482,6 +490,7 @@ def build(date=None):
 <body><div class="viz-root">
 <h1>Session {start:%A %d %b %Y, %H:%M}</h1>
 <div class="sub">{len(session)} drill runs · fpv-sensei</div>
+{pilot_html}
 {body}
 <div id="tip"></div></div><script>{JS}</script></body></html>"""
     out = ROOT / "sessions" / f"{start:%Y-%m-%d}" / f"report_{start:%H%M}.html"

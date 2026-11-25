@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""The drill ladder: Bronze / Silver / Gold on each drill, earned within a single session.
+"""The drill ladder: Bronze / Silver / Gold on each drill, earned within a single session,
+and pilot ranks on top of it (Student -> Garage Rat -> Gap Threader -> Line Holder -> Cinematic).
 
 A rank has to be earned in one session (not added up over weeks), so it means you can do it
 on the day. Each drill recommends the rank to reach on the previous one before you move on.
 Like aim-trainer benchmarks: clear the lower rungs first.
 
+The top two pilot ranks also need style checks (smooth sticks, coordinated turns, height held
+in turns), judged on the same clean runs that earned the medal, so the rank means "clean and
+smooth on the same runs". Each bar is your own best clean flight on that measure (ladder.py best).
+
 Usage:
-  python3 ladder.py          your rank on each drill, and what the next rank needs
-  python3 ladder.py weeks    best rank per drill, week by week
+  python3 ladder.py          your pilot rank, your rank on each drill, and what comes next
+  python3 ladder.py weeks    best rank per drill and pilot rank, week by week
+  python3 ladder.py best     your best clean flight on each style measure (where the bars come from)
 """
 import sys
 from datetime import datetime
@@ -28,6 +34,25 @@ LADDER = [
     {"race": "[Sho] Ouroboros", "short": "Ouroboros", "after": ("Garage Slalom", "Silver"),
      "ranks": {"Bronze": [("reached", 15)], "Silver": [("reached", 25)], "Gold": [("finished", 1)]}},
 ]
+
+
+# Pilot ranks, in order; each needs the one before it. A requirement is (drill, medal) or
+# (drill, medal, checks): the checks must pass on the clean runs that earned that medal.
+PILOT_RANKS = [
+    ("Student", []),
+    ("Garage Rat", [("Garage Line", "Silver")]),
+    ("Gap Threader", [("Garage Line", "Gold"), ("Garage Slalom", "Silver")]),
+    ("Line Holder", [("Garage Slalom", "Gold", ("smooth", "coordinated"))]),
+    ("Cinematic", [("Ouroboros", "Gold", ("smooth", "coordinated", "height"))]),
+]
+
+# Style check bars: your best clean flight on each measure (python3 ladder.py best), judged over
+# all the qualifying runs together. Raise them when your best flights get better.
+SMOOTH_MAX_PER_MIN = 0.0    # jerky stick moments per minute; best: 0 (Slalom 24 Nov 16:41 and 21:26)
+COORD_MIN_SHARE = 0.25      # share of turns under 10 deg sideslip; best: 1 of 4 (Slalom 24 Nov 16:41 and 21:21)
+HOLD_MIN_SHARE = 1.0        # share of banked turns within the height-loss limit; best: all (Slalom 24 Nov 16:41, 21:24, 22:13, 22:15)
+MIN_TURNS = 6               # fewer turns than this can't show a pattern: "not enough turns to judge"
+CHECK_NAMES = {"smooth": "smooth sticks", "coordinated": "coordinated turns", "height": "height held in turns"}
 
 
 def _clean(r):
@@ -87,6 +112,105 @@ def _better(a, b):
     return (RANKS.index(a) if a else -1) > (RANKS.index(b) if b else -1)
 
 
+# ---- style checks ------------------------------------------------------------------------
+
+def qualifying_sets(step, medal, runs):
+    """The groups of clean runs in one session that earn `medal` on their own, for judging the
+    style checks on. Only clean finished runs count. A medal for n runs (clean, in a row, or
+    finished) is judged on every n consecutive clean runs; consecutive in the session for streaks."""
+    n = max(c[1] for c in step["ranks"][medal] if c[0] != "reached")
+    cap = next((c[2] for c in step["ranks"][medal] if c[0] == "clean" and len(c) > 2), None)
+    ok = lambda r: _clean(r) and r.get("style") and (cap is None or run_speed(r) <= cap)
+    if any(c[0] == "clean_streak" for c in step["ranks"][medal]):
+        return [runs[i:i + n] for i in range(len(runs) - n + 1) if all(ok(r) for r in runs[i:i + n])]
+    good = [r for r in runs if ok(r)]
+    return [good[i:i + n] for i in range(len(good) - n + 1)]
+
+
+def check(name, runs):
+    """One style check over a group of runs: (passed, text with the numbers)."""
+    st = [r["style"] for r in runs]
+    if name == "smooth":
+        if any(x["low_rate"] for x in st):
+            return False, "smooth sticks: not judged on 10 Hz replays"
+        n, mins = sum(x["jerky"] for x in st), sum(x["minutes"] for x in st)
+        need = "none" if not SMOOTH_MAX_PER_MIN else f"{SMOOTH_MAX_PER_MIN:g} per minute or fewer"
+        return n / mins <= SMOOTH_MAX_PER_MIN, \
+            f"smooth sticks: {n} jerky moment{'s' * (n != 1)} in {mins * 60:.0f} s (needs {need})"
+    got, total, bar, label = {"coordinated": ("coordinated", "turns", COORD_MIN_SHARE, "coordinated turns"),
+                              "height": ("held", "banked", HOLD_MIN_SHARE, "height held in turns")}[name]
+    got, total = sum(x[got] for x in st), sum(x[total] for x in st)
+    if total < MIN_TURNS:
+        return False, f"{label}: {total} turns, not enough to judge (needs {MIN_TURNS})"
+    return got / total >= bar, f"{label}: {got} of {total} turns (needs {bar:.0%})"
+
+
+def _judge(checks, runs):
+    res = [check(c, runs) for c in checks]
+    return all(p for p, _ in res), sum(p for p, _ in res), [t for _, t in res]
+
+
+def requirement(req, sessions):
+    """Is one pilot-rank requirement met? sessions: that drill's [(start, runs)].
+    Returns (met, when, notes): notes say what's missing."""
+    short, medal, checks = req[0], req[1], (req[2] if len(req) > 2 else ())
+    step = next(x for x in LADDER if x["short"] == short)
+    medal_sessions = [(t, rs) for t, rs in sessions if not _better(medal, session_rank(step, rs))]
+    if not medal_sessions:
+        return False, None, [f"{short} {medal}"]
+    if not checks:
+        return True, medal_sessions[0][0], []
+    best = None                              # closest attempt: (checks passed, texts)
+    for t, rs in medal_sessions:
+        for group in qualifying_sets(step, medal, rs):
+            passed, n, texts = _judge(checks, group)
+            if passed:
+                return True, t, []
+            if best is None or n > best[0]:
+                best = (n, texts)
+    names = [CHECK_NAMES[c] for c in checks]
+    head = f"{short} {medal} with {', '.join(names[:-1])} and {names[-1]} on the same clean runs"
+    return False, None, [head, "closest so far: " + "; ".join(best[1]) if best
+                         else f"no clean {short} {medal} runs to judge yet"]
+
+
+def pilot_rank(sessions):
+    """Your pilot rank: {rank, earned, next, needs}. sessions: race name -> [(start, runs)]."""
+    by_short = {s["short"]: sessions.get(s["race"], []) for s in LADDER}
+    rank, earned = PILOT_RANKS[0][0], None
+    for name, reqs in PILOT_RANKS[1:]:
+        res = [requirement(r, by_short[r[0]]) for r in reqs]
+        if not all(m for m, _, _ in res):
+            return {"rank": rank, "earned": earned, "next": name,
+                    "needs": [n for m, _, notes in res if not m for n in notes]}
+        rank, earned = name, max([w for _, w, _ in res] + ([earned] if earned else []))
+    return {"rank": rank, "earned": earned, "next": None, "needs": []}
+
+
+def best_style(sessions):
+    """Your best clean flight on each style measure: {measure: (value, text, [run starts])}."""
+    out = {}
+    every = [r for rs in sessions.values() for _, runs in rs for r in runs if _clean(r) and r.get("style")]
+    for key, val, text in [
+        ("smooth", lambda x: None if x["low_rate"] or not x["minutes"] else x["jerky"] / x["minutes"],
+         lambda x: f"{x['jerky']} jerky moments"),
+        ("coordinated", lambda x: x["coordinated"] / x["turns"] if x["turns"] else None,
+         lambda x: f"{x['coordinated']} of {x['turns']} turns coordinated"),
+        ("height", lambda x: x["held"] / x["banked"] if x["banked"] else None,
+         lambda x: f"{x['held']} of {x['banked']} banked turns held"),
+    ]:
+        scored = [(val(r["style"]), r) for r in every if val(r["style"]) is not None]
+        if not scored:
+            continue
+        pick = min if key == "smooth" else max
+        top = pick(v for v, _ in scored)
+        tops = [r for v, r in scored if v == top]
+        out[key] = (top, text(tops[0]["style"]), [f"{r['race']} {r['start'][:16]}" for r in tops])
+    return out
+
+
+# ---- standing -----------------------------------------------------------------------------
+
 def standing(sessions_by_race):
     """For each ladder step: best rank so far, and progress towards the next one.
     sessions_by_race: race name -> [(start time, [run records])]."""
@@ -131,13 +255,39 @@ def weeks(sessions):
     return dict(sorted(out.items()))
 
 
+def pilot_by_week(sessions):
+    """Pilot rank at the end of each ISO week you flew a ladder drill: {(year, week): rank}."""
+    out = {}
+    for wk in weeks(sessions):
+        end = datetime.fromisocalendar(wk[0], wk[1], 7).replace(hour=23, minute=59, second=59)
+        upto = {race: [(t, rs) for t, rs in ss if t <= end] for race, ss in sessions.items()}
+        out[wk] = pilot_rank(upto)["rank"]
+    return out
+
+
 def main():
     sessions = sessions_by_race()
-    if sys.argv[1:] == ["weeks"]:
-        print(f"  {'week':<10}" + "".join(f"{s['short']:<16}" for s in LADDER))
-        for (y, w), ranks in weeks(sessions).items():
-            print(f"  {y}-W{w:02}  " + "".join(f"{ranks.get(s['short']) or '-':<16}" for s in LADDER))
+    if sys.argv[1:] == ["best"]:
+        print("Your best clean flight on each style measure (the pilot-rank bars come from these)")
+        for key, (_, text, where) in best_style(sessions).items():
+            print(f"  {CHECK_NAMES[key]:<22} {text}  ({', '.join(where)})")
         return
+    if sys.argv[1:] == ["weeks"]:
+        pilot = pilot_by_week(sessions)
+        print(f"  {'week':<10}" + "".join(f"{s['short']:<16}" for s in LADDER) + "Pilot rank")
+        for (y, w), ranks in weeks(sessions).items():
+            print(f"  {y}-W{w:02}  " + "".join(f"{ranks.get(s['short']) or '-':<16}" for s in LADDER)
+                  + pilot[(y, w)])
+        return
+    p = pilot_rank(sessions)
+    print(f"Pilot rank: {p['rank'].upper()}" + (f"  (earned {p['earned']:%d %b})" if p["earned"] else ""))
+    if p["next"]:
+        print(f"  next, {p['next']}:")
+        for n in p["needs"]:
+            print(f"    {n}")
+    else:
+        print("  top rank.")
+    print()
     st = standing(sessions)
     ranks = {x["step"]["short"]: x["rank"] for x in st}
     print("Ladder")
