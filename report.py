@@ -484,6 +484,12 @@ svg{display:block;width:100%;height:auto} svg text{font-family:inherit}
 table.sections{border-collapse:collapse;width:100%;font-size:13px} .sections th{font-weight:600;text-align:left;color:var(--ink2);font-size:12px;border-bottom:1px solid var(--axis);padding:4px 6px}
 .sections td{border-bottom:1px solid var(--grid);padding:5px 6px} .num{text-align:right;white-space:nowrap} .sections tr.top td{font-weight:600}
 .tbar{display:inline-block;height:6px;border-radius:0 3px 3px 0;background:var(--muted);margin-right:6px;vertical-align:middle}
+table.skills{border-collapse:collapse;width:100%;font-size:14px} .skills td{padding:6px 8px;border-bottom:1px solid var(--grid)}
+.skills td:first-child{width:170px} .sbar{width:55%} .medal{font-weight:600;white-space:nowrap}
+.track{position:relative;display:block;height:10px;border-radius:5px;background:var(--grid)}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--s1)}
+.was{position:absolute;top:-3px;width:2px;height:16px;margin-left:-1px;background:var(--ink)}
+.wask{display:inline-block;width:2px;height:12px;background:var(--ink)}
 #tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:6px;
  padding:6px 8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;z-index:9;max-width:320px}
 """
@@ -508,6 +514,51 @@ document.querySelectorAll('.profwrap').forEach(w=>{
 """
 
 
+def skill_section(recs, races):
+    """The skill profile from this session's Check runs, with the previous Check session as a tick."""
+    import curriculum
+    race = curriculum.check_race(races)
+    mine = [r for r in recs if race and r["race_id"] == race["id"]]
+    if not mine:
+        return ""
+    now = curriculum.profile(mine)
+    t0 = datetime.fromisoformat(mine[0]["start"])
+    past = [rs for t, rs in progress.sessions_for(race, before=t0, races=races)]
+    before = curriculum.profile(past[-1]) if past else None
+    rows = []
+    for k, (name, what) in curriculum.SKILLS.items():
+        v = now[k]
+        if not v["tried"]:
+            rows.append(f'<tr><td>{esc(name)}</td><td colspan="3" class="muted">not flown yet</td></tr>')
+            continue
+        share = v["held"] / v["tried"]
+        m = v["medal"] or ("&ndash;" if v["tried"] >= curriculum.MIN_ATTEMPTS else "not enough to judge")
+        tick = ""
+        if before and before[k]["tried"]:
+            b = before[k]["held"] / before[k]["tried"]
+            tick = (f'<span class="was" style="left:{b * 100:.0f}%" '
+                    f'data-tip="previous Check: {before[k]["held"]} of {before[k]["tried"]}"></span>')
+        rows.append(f'<tr data-tip="{esc(what)}"><td>{esc(name)}</td>'
+                    f'<td class="sbar"><span class="track"><span class="fill" style="width:{share * 100:.0f}%"></span>{tick}</span></td>'
+                    f'<td class="num">{v["held"]} of {v["tried"]}</td><td class="medal">{m}</td></tr>')
+    w = curriculum.weakest(now)
+    head = (f'Weakest: <b>{esc(curriculum.SKILLS[w][0].lower())}</b> ({esc(curriculum.SKILLS[w][1])}).' if w
+            else "Fly a few more Check runs to judge your skills.")
+    legend = ('<div class="legend"><span class="lg"><span class="key s1k"></span>share held this session</span>'
+              + ('<span class="lg"><span class="wask"></span>previous Check</span>' if before else "") + '</div>')
+    return f"""
+<section class="race">
+  <h2>Skill profile · Minus Two Check</h2>
+  <div class="headline">{head}</div>
+  <table class="skills">{"".join(rows)}</table>
+  {legend}
+  <div class="note">Each stretch of the Check tests one skill. Held = through to the next box with no floor or
+  ceiling touch (turns: lowest point {curriculum.TURN_MIN_H_M} m or higher; the crawl: {curriculum.SLOW_MAX_KMH:.0f} km/h
+  or slower). Medals: Bronze {curriculum.MEDALS[2][1]:.0%}, Silver {curriculum.MEDALS[1][1]:.0%}, Gold {curriculum.MEDALS[0][1]:.0%}
+  held, from {curriculum.MIN_ATTEMPTS} attempts.</div>
+</section>"""
+
+
 def build(date=None):
     races = tracks.load_races()
     all_recs = runs.load(races)
@@ -525,7 +576,7 @@ def build(date=None):
                   f'<div class="tval">{esc(pilot["rank"])}</div>'
                   + (f'<div class="next">Next, {esc(pilot["next"])}:<ul>{needs}</ul></div>' if pilot["next"]
                      else '<div class="next">Top rank.</div>') + '</div></div>')
-    body = "".join(race_section(race_by_id[rid], recs, all_recs, races)
+    body = skill_section(session, races) + "".join(race_section(race_by_id[rid], recs, all_recs, races)
                    for rid, recs in by_race.items() if rid in race_by_id)
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>fpv-sensei · session {start:%d %b %Y %H:%M}</title><style>{CSS}</style></head>

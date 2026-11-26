@@ -1,0 +1,21 @@
+{
+  "race_id": "ba9fc2ae-42f6-53e9-b6aa-09cf3f30d09e",
+  "name": "Sensei - Minus Two Check",
+  "added": "2026-11-26 12:00",
+  "places": [
+    "start box",
+    "first low box",
+    "second low box",
+    "top left gap",
+    "first high box",
+    "second high box",
+    "bottom left gap",
+    "first low box",
+    "second low box",
+    "top right gap",
+    "first slow box",
+    "second slow box",
+    "bottom right gap",
+    "start box"
+  ]
+}

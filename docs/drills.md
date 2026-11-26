@@ -23,10 +23,57 @@ python3 fpv_logger.py --coach
 
 ## The drills
 
-Both drills are on the **Minus Two** map (an underground car park) and start from its default
-spawn point. Every checkpoint box spans only **0.4 to 1.8 m** above the floor. If you skim the
-floor or the ceiling while passing one, you miss that checkpoint. That's on purpose: both drills
-train precise height control in a tight space.
+All the drills are on the **Minus Two** map (an underground car park). Its low ceiling (about
+2.45 m) and pillar grid punish every throttle mistake within a second, which makes it a good place
+to build height control and tight-turn instincts. Checkpoint boxes span only part of the height
+(**0.4 to 1.8 m** unless a drill says otherwise). If you skim the floor or the ceiling while
+passing one, you miss that checkpoint. That's on purpose.
+
+### Sensei - Minus Two Check: your skill test
+
+One short course (about 30 s) that tests each skill on its own stretch, so you find out what
+you're good at and what needs work. It starts from **its own spawn point**, a few metres up the
+spawn lane from the map's usual one.
+
+1. Through the start box and up the spawn lane **low**, through two boxes at **0.3 to 1.0 m**.
+2. **Left loop:** left through the gap at the top, left down the next lane **high**, through two
+   boxes at **1.4 to 2.1 m**, left through the gap at the bottom, and left up the spawn lane again,
+   low through the same two boxes.
+3. **Right loop:** right through the gap at the top, right down the far lane at a **crawl**
+   through two narrow boxes (1.6 m wide, 0.6 to 1.4 m), right through the gap at the bottom.
+4. Back out through the start box.
+
+Fly it **about 5 times** in a session, once a week. At the end of the session you get your
+**skill profile**:
+
+```
+Skill profile (Minus Two Check) vs your previous Check
+  Height hold, low   ████████░░   8 of 10  Silver   (+10 pts)
+  Height hold, high  ██████████   5 of 5   Gold
+  Left turns         █████████░  17 of 18  Gold
+  Right turns        █████████░  12 of 13  Gold
+  Slow precision     ████████░░   3 of 4   Silver
+  Flow               ████░░░░░░   2 of 5   -
+  Smoothness         ██████████   2 of 2   not enough to judge
+  Weakest: flow (whole laps: clean finishes).
+```
+
+Each stretch between two boxes tests one skill. It counts as **held** if you got through to the
+next box without touching the floor or ceiling, and:
+- **turns:** your lowest point in the turn stayed at 0.3 m or higher
+- **the crawl:** your typical speed between the narrow boxes was 12 km/h or slower
+
+A missed box or a crash counts as not held. Stretches a run never reached don't count. **Flow** is
+the share of laps that were clean finishes. **Smoothness** is the share of clean laps with no jerky
+stick moments.
+
+Medals per skill: **Bronze** for 50% held, **Silver** for 75%, **Gold** for 90%, from at least 4
+attempts. The coach says your weakest skill when the session ends, and the session report shows
+the profile with your previous Check marked on each bar. `python3 curriculum.py` prints your
+latest profile; `python3 curriculum.py history` lists every Check session.
+
+The Check is the first part of a Minus Two curriculum. Drills for each skill come next, so that
+your profile can point you at the drill for your weakest skill.
 
 ### Sensei - Garage Line (L12)
 
@@ -273,7 +320,11 @@ GARAGE_LINE = {
 - **`face`** says which way you fly through the box: `"z"` means along the map's z axis, `"x"`
   along its x axis.
 - **`order`** can reuse a box: an out-and-back drill passes each box twice.
-- **Height** is set for all boxes by `BOX_Y` and `BOX_H` (centre 1.1 m, height 1.4 m).
+- **Height** is 0.4 to 1.8 m by default (`BOX_Y`, `BOX_H`). A box can set its own
+  `"band": (bottom, top)` in metres, like the Check's low and high boxes.
+- **`spawn`** (optional) is `(x, z)` for the drill's own spawn point, facing +z. Use one when
+  your drill starts through the same box as another drill. Liftoff doesn't send which race you
+  picked, so a run that ends at the first box is matched to a drill by where it started.
 
 Add your drill to the `DRILLS` list and run `python3 make_tracks.py --install`.
 

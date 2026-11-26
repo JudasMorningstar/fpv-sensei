@@ -29,8 +29,9 @@ Race Sensei - Garage Line (L12): FINISHED in 11.1 s - clean
 |---|---|
 | **Live voice coach** | Short spoken cues as you fly: "Throttle" when you sink in a turn, "Height" before you hit the floor, "Smooth" on a jerky stick. |
 | **Debrief** | After each flight: the one main thing to work on, plus anything else it saw. |
-| **Drills inside Liftoff** | Practice tracks you fly in Liftoff's own race mode, e.g. a low-ceiling line and a pillar slalom in the Minus Two garage. |
+| **Drills inside Liftoff** | Practice tracks you fly in Liftoff's own race mode, e.g. a low-ceiling line, a pillar slalom and a skill test in the Minus Two garage. |
 | **Race scoring** | Checkpoints passed, missed ones, floor and ceiling touches, and what ended each run, for any Liftoff race including Steam Workshop ones. |
+| **Skill test** | The Minus Two Check: one short course that scores seven skills separately (low and high height hold, left and right turns, slow precision, flow, smoothness), so you see what to practise. |
 | **Ladder, pilot ranks and session report** | Bronze / Silver / Gold on each drill, pilot ranks from Student to Cinematic, and a report that opens after each session: the course from above with every touch and crash, your height along the course against your best run, footage smoothness, and the section that cost you most. |
 | **Feedback between runs** | On a drill, the coach stays quiet while you fly. Between runs it says one plain sentence ("Down after the right gap on the way back") and tips on your trouble spot. `progress.py` shows every session over time. |
 | **Lesson-based advice** | Advice is linked to timestamps in Joshua Bardwell's *Learn to Fly* series. It only appears once you've watched the clip and confirmed the summary. |

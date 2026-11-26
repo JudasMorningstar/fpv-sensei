@@ -237,7 +237,8 @@ def main():
                     if coach:          # let the last run's sentence finish first
                         if coach.voice.proc:
                             coach.voice.proc.wait()
-                        coach.voice.say("Session over. Your report is open.")
+                        coach.voice.say(" ".join(x for x in ("Session over.", session.spoken(),
+                                                             "Your report is open.") if x))
                         coach.voice.proc and coach.voice.proc.wait()
             except Exception as e:
                 print(f"(report failed: {e})")
