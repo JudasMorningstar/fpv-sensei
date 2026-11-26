@@ -7,7 +7,7 @@
     <type>RACE</type>
   </localID>
   <name>Sensei - Minus Two Check</name>
-  <description>fpv-sensei skill test. Up the spawn lane LOW (0.3-1.0 m), left loop with a HIGH straight (1.4-2.1 m), up the lane low again, right loop with a SLOW crawl through two narrow boxes, out through the start. Fly it 5 times for your skill profile.</description>
+  <description>fpv-sensei skill test. Up the spawn lane LOW (0.3-1.0 m), left loop with a HIGH straight (1.3-2.1 m), up the lane low again, right loop with a SLOW crawl through two narrow boxes, out through the start. Fly it 5 times for your skill profile.</description>
   <dependencies>
     <dependency>
       <str>3a185992-9e4e-5668-a131-3b74e98f63de</str>

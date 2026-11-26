@@ -7,7 +7,7 @@
     <type>TRACK</type>
   </localID>
   <name>Sensei - Minus Two Check</name>
-  <description>fpv-sensei skill test. Up the spawn lane LOW (0.3-1.0 m), left loop with a HIGH straight (1.4-2.1 m), up the lane low again, right loop with a SLOW crawl through two narrow boxes, out through the start. Fly it 5 times for your skill profile.</description>
+  <description>fpv-sensei skill test. Up the spawn lane LOW (0.3-1.0 m), left loop with a HIGH straight (1.3-2.1 m), up the lane low again, right loop with a SLOW crawl through two narrow boxes, out through the start. Fly it 5 times for your skill profile.</description>
   <dependencies />
   <environment>MinusTwo</environment>
   <blueprints>
@@ -50,7 +50,7 @@
       <position>
         <x>15.6</x>
         <y>0.65</y>
-        <z>-50.7</z>
+        <z>-42.9</z>
       </position>
       <rotation>
         <x>0</x>
@@ -69,7 +69,7 @@
       <position>
         <x>15.6</x>
         <y>0</y>
-        <z>-50.7</z>
+        <z>-42.9</z>
       </position>
       <rotation>
         <x>0</x>
@@ -148,8 +148,8 @@
       <instanceID>9</instanceID>
       <position>
         <x>7.8</x>
-        <y>1.75</y>
-        <z>-35.1</z>
+        <y>1.7</y>
+        <z>-42.9</z>
       </position>
       <rotation>
         <x>0</x>
@@ -158,7 +158,7 @@
       </rotation>
       <scale>
         <x>3.5</x>
-        <y>0.7</y>
+        <y>0.8</y>
         <z>0.1</z>
       </scale>
     </TrackBlueprint>
@@ -168,7 +168,7 @@
       <position>
         <x>7.8</x>
         <y>0</y>
-        <z>-35.1</z>
+        <z>-42.9</z>
       </position>
       <rotation>
         <x>0</x>
@@ -181,7 +181,7 @@
       <instanceID>11</instanceID>
       <position>
         <x>7.8</x>
-        <y>1.75</y>
+        <y>1.7</y>
         <z>-50.7</z>
       </position>
       <rotation>
@@ -191,7 +191,7 @@
       </rotation>
       <scale>
         <x>3.5</x>
-        <y>0.7</y>
+        <y>0.8</y>
         <z>0.1</z>
       </scale>
     </TrackBlueprint>

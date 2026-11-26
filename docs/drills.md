@@ -37,7 +37,7 @@ spawn lane from the map's usual one.
 
 1. Through the start box and up the spawn lane **low**, through two boxes at **0.3 to 1.0 m**.
 2. **Left loop:** left through the gap at the top, left down the next lane **high**, through two
-   boxes at **1.4 to 2.1 m**, left through the gap at the bottom, and left up the spawn lane again,
+   boxes at **1.3 to 2.1 m**, left through the gap at the bottom, and left up the spawn lane again,
    low through the same two boxes.
 3. **Right loop:** right through the gap at the top, right down the far lane at a **crawl**
    through two narrow boxes (1.6 m wide, 0.6 to 1.4 m), right through the gap at the bottom.

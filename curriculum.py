@@ -22,7 +22,7 @@ CHECK_RACE = "Sensei - Minus Two Check"
 
 SKILLS = {   # key: (name, what it means)
     "low":    ("Height hold, low", "straights in the 0.3-1.0 m boxes, no floor touch"),
-    "high":   ("Height hold, high", "straights in the 1.4-2.1 m boxes, no ceiling touch"),
+    "high":   ("Height hold, high", "straights in the 1.3-2.1 m boxes, no ceiling touch"),
     "left":   ("Left turns", "the four left turns around the x = 11.7 pillars, height held"),
     "right":  ("Right turns", "the three right turns around the x = 19.5 pillars, height held"),
     "slow":   ("Slow precision", "the crawl through the two narrow boxes, slowly"),

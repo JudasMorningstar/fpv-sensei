@@ -32,7 +32,7 @@ OUT = Path(__file__).parent / "tracks"
 # (15.8, -66.5) facing north up lane x = 15.6.
 BOX_Y, BOX_H = 1.1, 1.4     # default box: 0.4-1.8 m. A box can set its own "band": (bottom, top) in m.
 LOW_BAND = (0.3, 1.0)       # Minus Two Check: low straights
-HIGH_BAND = (1.4, 2.1)      # high straights (ceiling ~2.45 m)
+HIGH_BAND = (1.3, 2.1)      # high straights (ceiling ~2.45 m)
 SLOW_BAND = (0.6, 1.4)      # the narrow crawl boxes
 
 GARAGE_LINE = {
@@ -79,11 +79,12 @@ MINUS_TWO_CHECK = {
     # spawn lane. Up the spawn lane low, a left loop around the x = 11.7 column with a high straight
     # down lane x = 7.8, up the spawn lane low again, then a right loop around the x = 19.5 column
     # with a slow crawl through two narrow boxes down lane x = 23.4, and back out through the start.
-    # Each stretch between two boxes tests one skill (curriculum.CHECK_STRETCHES).
+    # Each stretch between two boxes tests one skill (curriculum.CHECK_STRETCHES). The low and high
+    # boxes sit a full pillar row past each turn, so you change height on a straight, not mid-turn.
     "key": "minus-two-check",
     "name": "Sensei - Minus Two Check",
     "description": "fpv-sensei skill test. Up the spawn lane LOW (0.3-1.0 m), left loop with a HIGH "
-                   "straight (1.4-2.1 m), up the lane low again, right loop with a SLOW crawl through two "
+                   "straight (1.3-2.1 m), up the lane low again, right loop with a SLOW crawl through two "
                    "narrow boxes, out through the start. Fly it 5 times for your skill profile.",
     "env": "MinusTwo",
     # Its own spawn, 4 m up the lane from the map's default one. The other drills start from the
@@ -92,10 +93,10 @@ MINUS_TWO_CHECK = {
     "spawn": (15.6, -62.4),
     "boxes": {
         "start": {"pos": (15.6, -58.5), "face": "z", "width": 3.5},
-        "low1":  {"pos": (15.6, -50.7), "face": "z", "width": 3.5, "band": LOW_BAND},
+        "low1":  {"pos": (15.6, -42.9), "face": "z", "width": 3.5, "band": LOW_BAND},
         "low2":  {"pos": (15.6, -35.1), "face": "z", "width": 3.5, "band": LOW_BAND},
         "tl":    {"pos": (11.7, -31.2), "face": "x", "width": 6.0},    # gap between pillars z -35.1 / -27.3
-        "high1": {"pos": (7.8, -35.1), "face": "z", "width": 3.5, "band": HIGH_BAND},
+        "high1": {"pos": (7.8, -42.9), "face": "z", "width": 3.5, "band": HIGH_BAND},
         "high2": {"pos": (7.8, -50.7), "face": "z", "width": 3.5, "band": HIGH_BAND},
         "bl":    {"pos": (11.7, -54.6), "face": "x", "width": 6.0},    # gap between pillars z -58.5 / -50.7
         "tr":    {"pos": (19.5, -31.2), "face": "x", "width": 6.0},
@@ -106,7 +107,7 @@ MINUS_TWO_CHECK = {
     "cones": [],
     "order": ["start", "low1", "low2", "tl", "high1", "high2", "bl", "low1", "low2",
               "tr", "slow1", "slow2", "br", "start"],
-    "added": "2026-11-26 12:00",
+    "added": "2026-11-26 09:55",      # v2 layout (v1 03:33: height changes inside the turns)
     "labels": {"start": "start box", "low1": "first low box", "low2": "second low box",
                "tl": "top left gap", "high1": "first high box", "high2": "second high box",
                "bl": "bottom left gap", "tr": "top right gap", "slow1": "first slow box",
