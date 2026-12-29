@@ -30,7 +30,10 @@ OUT = Path(__file__).parent / "tracks"
 # 7.8 m grid at x = 3.9 + 7.8i and z = 3.9 + 7.8j (e.g. x 11.7 / 19.5, z -42.9 / -50.7). Open lanes
 # run between them (x = 7.8, 15.6, 23.4 ...; z = -46.8, -39.0 ...). Liftoff spawns you at
 # (15.8, -66.5) facing north up lane x = 15.6.
-BOX_Y, BOX_H = 1.1, 1.4
+BOX_Y, BOX_H = 1.1, 1.4     # default box: 0.4-1.8 m. A box can set its own "band": (bottom, top) in m.
+LOW_BAND = (0.3, 1.0)       # Minus Two Check: low straights
+HIGH_BAND = (1.3, 2.1)      # high straights (ceiling ~2.45 m)
+SLOW_BAND = (0.6, 1.4)      # the narrow crawl boxes
 
 GARAGE_LINE = {
     # Lesson 12: slow straight line up the spawn lane, turn around past the last cone, back again.
@@ -71,7 +74,47 @@ GARAGE_SLALOM = {
                "lane1": "middle lane box", "lane2": "last lane box"},
 }
 
-DRILLS = [GARAGE_LINE, GARAGE_SLALOM]
+MINUS_TWO_CHECK = {
+    # The skill test (curriculum.py): a figure-8 around the two pillar columns either side of the
+    # spawn lane. Up the spawn lane low, a left loop around the x = 11.7 column with a high straight
+    # down lane x = 7.8, up the spawn lane low again, then a right loop around the x = 19.5 column
+    # with a slow crawl through two narrow boxes down lane x = 23.4, and back out through the start.
+    # Each stretch between two boxes tests one skill (curriculum.CHECK_STRETCHES). The low and high
+    # boxes sit a full pillar row past each turn, so you change height on a straight, not mid-turn.
+    "key": "minus-two-check",
+    "name": "Sensei - Minus Two Check",
+    "description": "fpv-sensei skill test. Up the spawn lane LOW (0.3-1.0 m), left loop with a HIGH "
+                   "straight (1.3-2.1 m), up the lane low again, right loop with a SLOW crawl through two "
+                   "narrow boxes, out through the start. Fly it 5 times for your skill profile.",
+    "env": "MinusTwo",
+    # Its own spawn, 4 m up the lane from the map's default one. The other drills start from the
+    # same start box, and Liftoff doesn't tell us which race you picked, so the spawn position
+    # is how a run that ends at the first box is still known to be the Check (tracks.match).
+    "spawn": (15.6, -62.4),
+    "boxes": {
+        "start": {"pos": (15.6, -58.5), "face": "z", "width": 3.5},
+        "low1":  {"pos": (15.6, -42.9), "face": "z", "width": 3.5, "band": LOW_BAND},
+        "low2":  {"pos": (15.6, -35.1), "face": "z", "width": 3.5, "band": LOW_BAND},
+        "tl":    {"pos": (11.7, -31.2), "face": "x", "width": 6.0},    # gap between pillars z -35.1 / -27.3
+        "high1": {"pos": (7.8, -42.9), "face": "z", "width": 3.5, "band": HIGH_BAND},
+        "high2": {"pos": (7.8, -50.7), "face": "z", "width": 3.5, "band": HIGH_BAND},
+        "bl":    {"pos": (11.7, -54.6), "face": "x", "width": 6.0},    # gap between pillars z -58.5 / -50.7
+        "tr":    {"pos": (19.5, -31.2), "face": "x", "width": 6.0},
+        "slow1": {"pos": (23.4, -35.1), "face": "z", "width": 1.6, "band": SLOW_BAND},
+        "slow2": {"pos": (23.4, -50.7), "face": "z", "width": 1.6, "band": SLOW_BAND},
+        "br":    {"pos": (19.5, -54.6), "face": "x", "width": 6.0},
+    },
+    "cones": [],
+    "order": ["start", "low1", "low2", "tl", "high1", "high2", "bl", "low1", "low2",
+              "tr", "slow1", "slow2", "br", "start"],
+    "added": "2026-11-26 09:55",      # v2 layout (v1 03:33: height changes inside the turns)
+    "labels": {"start": "start box", "low1": "first low box", "low2": "second low box",
+               "tl": "top left gap", "high1": "first high box", "high2": "second high box",
+               "bl": "bottom left gap", "tr": "top right gap", "slow1": "first slow box",
+               "slow2": "second slow box", "br": "bottom right gap"},
+}
+
+DRILLS = [GARAGE_LINE, GARAGE_SLALOM, MINUS_TWO_CHECK]
 
 
 def _id(*parts):
@@ -101,17 +144,25 @@ def build_course(d):
     inst, parts, box_inst = 1, [], {}
     for key, b in d["boxes"].items():
         x, z = b["pos"]
-        scale = (b["width"], BOX_H, 0.1) if b["face"] == "z" else (0.1, BOX_H, b["width"])
-        parts.append(_blueprint("TrackBlueprintFlexibleFlag", "CheckpointBoxFlexible01", inst, (x, BOX_Y, z), scale))
+        lo, hi = b.get("band", (BOX_Y - BOX_H / 2, BOX_Y + BOX_H / 2))
+        y, h = round((lo + hi) / 2, 3), round(hi - lo, 3)
+        scale = (b["width"], h, 0.1) if b["face"] == "z" else (0.1, h, b["width"])
+        parts.append(_blueprint("TrackBlueprintFlexibleFlag", "CheckpointBoxFlexible01", inst, (x, y, z), scale))
         box_inst[key] = inst
         parts.append(_blueprint("TrackBlueprintFlag", "DiscConeGITD01", inst + 1, (x, 0, z)))   # floor marker
         inst += 2
     for x, z in d["cones"]:
         parts.append(_blueprint("TrackBlueprintFlag", "DiscConeGITD01", inst, (x, 0, z)))
         inst += 1
+    spawn_id = -1                       # -1 = the map's default spawn
+    if d.get("spawn"):                  # our own spawn point, facing north (+z) like the default one
+        x, z = d["spawn"]
+        parts.append(_blueprint("TrackBlueprintSpawnpoint", "SpawnPointSingle02", inst, (x, 0.25, z)))
+        spawn_id, inst = inst, inst + 1
     track = (_header("Track", track_id, "TRACK", d["name"], d["description"])
              + "  <dependencies />\n" + f"  <environment>{d['env']}</environment>\n  <blueprints>\n"
-             + "".join(parts) + "  </blueprints>\n  <hideDefaultSpawnpoint>false</hideDefaultSpawnpoint>\n</Track>\n")
+             + "".join(parts) + "  </blueprints>\n"
+             + f"  <hideDefaultSpawnpoint>{'true' if d.get('spawn') else 'false'}</hideDefaultSpawnpoint>\n</Track>\n")
 
     seq = [box_inst[k] for k in d["order"]]
     pids = [_id(d["key"], "passage", str(i)) for i in range(len(seq))]
@@ -128,7 +179,8 @@ def build_course(d):
     race = (_header("Race", race_id, "RACE", d["name"], d["description"])
             + f"  <dependencies>\n    <dependency>\n      <str>{track_id}</str>\n      <version>1</version>\n"
               f"      <type>TRACK</type>\n    </dependency>\n  </dependencies>\n"
-            + "  <requiredLaps>1</requiredLaps>\n  <validity>Valid</validity>\n  <spawnPointID>-1</spawnPointID>\n"
+            + "  <requiredLaps>1</requiredLaps>\n  <validity>Valid</validity>\n"
+            + f"  <spawnPointID>{spawn_id}</spawnPointID>\n"
             + "  <checkPointPassages>\n" + "".join(passages) + "  </checkPointPassages>\n"
             + "  <enableCompetitiveFeaturesWithGameMods>false</enableCompetitiveFeaturesWithGameMods>\n</Race>\n")
     return {("Tracks", track_id, ".track"): track, ("Races", race_id, ".race"): race}

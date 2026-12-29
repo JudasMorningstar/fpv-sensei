@@ -126,8 +126,9 @@ def sentence(s, earlier):
         return f"Finished in {secs} seconds, {_touch_phrase(s)}."
     if s["reached"] == s["total"]:
         names = _places(s["race"])
-        missed = [f"the {names[k - 1]}" if names else f"checkpoint {k}" for k in s["missed"]]
-        return f"Reached the end, but missed {' and '.join(missed)}."
+        missed = Counter(f"the {names[k - 1]}" if names else f"checkpoint {k}" for k in s["missed"])
+        said = [m + (" twice" if n == 2 else f" {n} times" if n > 2 else "") for m, n in missed.items()]
+        return f"Reached the end, but missed {' and '.join(said)}."
     if s["end"]:
         return f"{ENDED[s['end']['kind']]} {place(s['race'], s['reached'] - 1)}."
     return f"Run stopped {place(s['race'], s['reached'] - 1)}."
@@ -241,7 +242,37 @@ class Session:
             spot = trouble_spot(runs, window=None)
             if spot:
                 lines.append(f"    trouble spot: {spot[1]} ({spot[0].split('/')[0]})")
+        prof = self.check_profile()
+        if prof:
+            import curriculum
+            now, before = prof
+            lines += ["", "Skill profile (Minus Two Check)" + (" vs your previous Check" if before else "")]
+            lines += curriculum.profile_lines(now, before)
         return "\n".join(lines)
+
+    def check_profile(self):
+        """(this session's skill profile, previous Check session's) if you flew the Check, else None."""
+        import curriculum
+        import runs
+        race = next((rs[0]["race"] for rs in self.runs.values() if rs[0]["race"]["name"] == curriculum.CHECK_RACE), None)
+        if not race:
+            return None
+        since = self.started.replace(second=0, microsecond=0)
+        recs = [r for r in runs.load() if r["race_id"] == race["id"] and datetime.fromisoformat(r["start"]) >= since]
+        past = sessions_for(race, before=self.started)
+        return curriculum.profile(recs), (curriculum.profile(past[-1][1]) if past else None)
+
+    def spoken(self):
+        """A short line for the end of the session ('' if there's nothing to add)."""
+        try:
+            prof = self.check_profile()
+        except Exception:
+            return ""
+        if not prof:
+            return ""
+        import curriculum
+        w = curriculum.weakest(prof[0])
+        return f"Your weakest skill today: {curriculum.SKILLS[w][0].lower()}." if w else ""
 
 
 def _fmt(st):
